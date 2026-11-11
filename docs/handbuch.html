@@ -1,0 +1,1106 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<title>Wintigolf League — Handbuch</title>
+<style>
+/*
+ * Das Handbuch zur Liga, als Druckvorlage.
+ *
+ * Jede Seite ist ein eigener Kasten in A4, damit nichts dort umbricht, wo es
+ * nicht soll — und damit die Seitenzahl dort steht, wo sie hingehört.
+ * Gedruckt wird mit Chrome: node scripts/make-handbuch.mjs
+ *
+ * Die App ist dunkel, weil am Simulator das Licht aus ist. Papier ist hell,
+ * weil Papier hell ist. Dunkel bleiben nur die beiden Seiten, die man zuerst
+ * sieht und die man aufhängt.
+ */
+
+@page { size: A4; margin: 0; }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --ink: #141d18;
+  --ink-soft: #3d4a43;
+  --ink-mute: #6b7a71;
+  --ink-faint: #97a39b;
+  --line: #dde5e0;
+  --line-soft: #eef2f0;
+  --green: #0f7a44;
+  --green-deep: #0a5c33;
+  --green-wash: #edf7f1;
+  --green-edge: #bfe0cd;
+  --amber: #8f6413;
+  --amber-wash: #fbf3e4;
+  --amber-edge: #ecd9ae;
+  --red: #a63c25;
+  --dark: #0b0f0d;
+  --dark-soft: #151d19;
+  --neon: #37d67a;
+  --font: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+  --mono: "Cascadia Mono", "Segoe UI Mono", Consolas, ui-monospace, monospace;
+}
+
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+body {
+  font-family: var(--font);
+  color: var(--ink);
+  background: #8a948e;
+  font-size: 10.2pt;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+.page {
+  position: relative;
+  width: 210mm;
+  height: 296.8mm;
+  padding: 19mm 19mm 16mm;
+  background: #fff;
+  overflow: hidden;
+  page-break-after: always;
+  break-after: page;
+}
+.page:last-child { page-break-after: auto; break-after: auto; }
+
+@media screen {
+  body { padding: 10mm 0; }
+  .page { margin: 0 auto 8mm; box-shadow: 0 2px 20px rgba(0,0,0,.35); }
+}
+
+/* --- Kopf und Fuss ------------------------------------------------------ */
+
+.kicker {
+  font-size: 7.6pt;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--green);
+  font-weight: 700;
+  margin-bottom: 2.5mm;
+}
+
+h1 {
+  font-size: 22pt;
+  line-height: 1.12;
+  letter-spacing: -.02em;
+  font-weight: 700;
+  margin-bottom: 4mm;
+}
+
+h2 {
+  font-size: 12.5pt;
+  letter-spacing: -.01em;
+  font-weight: 700;
+  margin: 6.5mm 0 2.5mm;
+  padding-bottom: 1.5mm;
+  border-bottom: 1px solid var(--line);
+}
+
+h3 {
+  font-size: 10.4pt;
+  font-weight: 700;
+  margin: 4mm 0 1mm;
+}
+
+p { margin-bottom: 2.6mm; }
+p.lead { font-size: 11.2pt; line-height: 1.5; color: var(--ink-soft); margin-bottom: 4mm; }
+.muted { color: var(--ink-mute); }
+strong { font-weight: 700; }
+em { font-style: normal; color: var(--green); font-weight: 600; }
+
+.foot {
+  position: absolute;
+  left: 19mm; right: 19mm; bottom: 9mm;
+  display: flex;
+  justify-content: space-between;
+  font-size: 7.6pt;
+  color: var(--ink-faint);
+  border-top: 1px solid var(--line-soft);
+  padding-top: 2mm;
+}
+
+/* --- Listen ------------------------------------------------------------- */
+
+ul, ol { margin: 0 0 3mm 0; padding-left: 5mm; }
+li { margin-bottom: 1.4mm; }
+li::marker { color: var(--green); }
+
+ul.plain { list-style: none; padding-left: 0; }
+ul.plain li { padding-left: 5mm; position: relative; }
+ul.plain li::before {
+  content: "";
+  position: absolute; left: 0; top: 2.1mm;
+  width: 1.8mm; height: 1.8mm; border-radius: 50%;
+  background: var(--green);
+}
+
+/* --- Tabellen ----------------------------------------------------------- */
+
+table { width: 100%; border-collapse: collapse; margin: 1mm 0 3mm; font-size: 9.6pt; }
+th {
+  text-align: left;
+  font-size: 7.6pt;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--ink-mute);
+  font-weight: 700;
+  padding: 0 2mm 1.5mm 0;
+  border-bottom: 1px solid var(--line);
+}
+td { padding: 1.7mm 2mm 1.7mm 0; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+td:last-child, th:last-child { padding-right: 0; }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+td.num, th.num { text-align: right; }
+
+/* --- Kästen ------------------------------------------------------------- */
+
+.box {
+  border: 1px solid var(--line);
+  border-radius: 3mm;
+  padding: 4mm 4.5mm;
+  margin: 3mm 0;
+  background: #fbfcfb;
+}
+.box.accent { background: var(--green-wash); border-color: var(--green-edge); }
+.box.warn { background: var(--amber-wash); border-color: var(--amber-edge); }
+.box h3 { margin-top: 0; }
+.box p:last-child, .box ul:last-child { margin-bottom: 0; }
+
+.rule {
+  display: flex;
+  gap: 3mm;
+  align-items: baseline;
+  padding: 1.9mm 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.rule:last-child { border-bottom: 0; }
+.rule b { flex: 0 0 44mm; font-weight: 600; }
+.rule span { flex: 1 1 auto; }
+
+/* Zwei Spalten nebeneinander: dort traegt die Bezeichnung die Breite und die
+   Zahl steht rechts an der Kante. */
+.rule.wide b { flex: 1 1 auto; }
+.rule.wide span { flex: 0 0 auto; }
+
+.cols { display: flex; gap: 7mm; }
+.cols > * { flex: 1 1 0; min-width: 0; }
+
+.formula {
+  font-family: var(--mono);
+  font-size: 9pt;
+  background: var(--dark);
+  color: #dfe9e3;
+  border-radius: 2.5mm;
+  padding: 3.5mm 4mm;
+  margin: 2.5mm 0 3mm;
+  line-height: 1.8;
+  white-space: pre;
+}
+.formula b { color: var(--neon); font-weight: 400; }
+
+/* --- Schritte ----------------------------------------------------------- */
+
+.step { display: flex; gap: 4mm; margin-bottom: 3.4mm; }
+.step .n {
+  flex: 0 0 7.5mm; height: 7.5mm;
+  border-radius: 50%;
+  background: var(--green); color: #fff;
+  font-size: 9.5pt; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+  margin-top: .4mm;
+}
+.step .t { flex: 1 1 auto; min-width: 0; }
+.step .t b { display: block; font-size: 10.6pt; margin-bottom: .4mm; }
+.step .t p { margin-bottom: 0; color: var(--ink-soft); }
+
+/* --- Marken ------------------------------------------------------------- */
+
+.tag {
+  display: inline-block;
+  font-size: 7.4pt; font-weight: 700;
+  letter-spacing: .05em; text-transform: uppercase;
+  padding: .6mm 1.8mm; border-radius: 1.5mm;
+  background: var(--green-wash); color: var(--green-deep);
+  border: 1px solid var(--green-edge);
+}
+.tag.amber { background: var(--amber-wash); color: var(--amber); border-color: var(--amber-edge); }
+.tag.red { background: #fbeeea; color: var(--red); border-color: #efcdc3; }
+
+/* --- Titelseite --------------------------------------------------------- */
+
+.cover { background: var(--dark); color: #e9efea; padding: 0; }
+.cover .inner {
+  position: absolute; inset: 0;
+  padding: 26mm 22mm 22mm;
+  display: flex; flex-direction: column;
+}
+.cover .glow {
+  position: absolute; right: -50mm; top: 30mm;
+  width: 190mm; height: 190mm; border-radius: 50%;
+  background: radial-gradient(circle, rgba(55,214,122,.20) 0%, rgba(55,214,122,0) 66%);
+}
+.cover .spacer { flex: 1 1 auto; }
+.cover h1 { font-size: 44pt; color: #fff; letter-spacing: -.035em; line-height: .98; margin: 0; }
+.cover h1 span { color: var(--neon); }
+.cover .sub { font-size: 12.5pt; color: #9fb0a6; margin-top: 7mm; max-width: 112mm; line-height: 1.5; }
+.cover .hair { height: 1px; background: #253029; margin: 11mm 0 8mm; }
+.cover .facts { display: flex; gap: 8mm; }
+.cover .facts div { flex: 1 1 0; }
+.cover .facts b {
+  display: block; font-family: var(--mono); font-size: 20pt;
+  color: var(--neon); font-weight: 400; letter-spacing: -.02em; line-height: 1.2;
+}
+.cover .facts span { font-size: 8pt; color: #8d9b92; letter-spacing: .06em; text-transform: uppercase; }
+.cover .credit { margin-top: 9mm; font-size: 8.8pt; color: #6c7a72; line-height: 1.6; }
+.cover .credit b { color: #9fb0a6; font-weight: 600; }
+
+/* --- Spickzettel -------------------------------------------------------- */
+
+.cheat { background: var(--dark); color: #cfdbd4; }
+.cheat h1 { color: #fff; }
+.cheat h2 { color: var(--neon); border-color: #253029; }
+.cheat h3 { color: #fff; }
+.cheat p { color: #a9b8af; }
+.cheat .kicker { color: var(--neon); }
+.cheat .box { background: var(--dark-soft); border-color: #253029; }
+.cheat .rule { border-color: #1b2320; }
+.cheat .rule b { color: #fff; }
+.cheat strong { color: #fff; }
+.cheat .foot { color: #55635b; border-color: #1b2320; }
+.cheat li::marker { color: var(--neon); }
+.cheat ul.plain li::before { background: var(--neon); }
+.cheat em { color: var(--neon); }
+.cheat .step .t p { color: #a9b8af; }
+.cheat .step .n { background: var(--neon); color: #04140b; }
+</style>
+</head>
+<body>
+
+<!-- ====================== 1 — Titel ====================== -->
+<section class="page cover">
+  <div class="glow"></div>
+  <div class="inner">
+    <svg width="76" height="76" viewBox="0 0 32 32" aria-hidden="true">
+      <circle cx="16" cy="16" r="15" fill="none" stroke="#2c3a33" stroke-width="1"/>
+      <circle cx="14" cy="20" r="3.2" fill="#37d67a" opacity="0.18"/>
+      <circle cx="14" cy="20" r="1.5" fill="#37d67a"/>
+      <path d="M14 20V7" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M14 7.6h8.5l-1.9 2.8 1.9 2.8H14Z" fill="#37d67a"/>
+    </svg>
+    <div class="spacer"></div>
+    <h1>Wintigolf<br><span>League</span></h1>
+    <p class="sub">Zehn Wochen Indoor-Golf am Simulator. Jede Woche ein anderer
+      Kurs, gespielt wird Netto-Stableford gegen ein Handicap, das sich nach
+      jeder Runde bewegt. Danach Playoffs im Matchplay.</p>
+    <div class="hair"></div>
+    <div class="facts">
+      <div><b>10</b><span>Spielwochen</span></div>
+      <div><b>8</b><span>zählen</span></div>
+      <div><b>18</b><span>Löcher je Runde</span></div>
+      <div><b>36</b><span>Punkte = Handicap</span></div>
+    </div>
+    <p class="credit">Das Handbuch zur Liga — alles, was man wissen muss, bevor
+      man das erste Mal abschlägt.<br>
+      <b>wintigolf-league.vercel.app</b></p>
+  </div>
+</section>
+
+<!-- ====================== 2 — Worum es geht ====================== -->
+<section class="page">
+  <div class="kicker">Worum es geht</div>
+  <h1>Eine Liga, die über den Winter läuft</h1>
+  <p class="lead">Gespielt wird am Garmin R50 mit GSPro. Jede Woche steht ein
+    anderer Kurs, jeder spielt ihn, wann es ihm passt — und am Ende der Woche
+    zählt, was auf der Karte steht.</p>
+
+  <p>Der Unterschied zu einem lockeren Abend am Simulator ist nicht die Technik,
+    sondern die Rechnung dahinter. Jeder spielt gegen sein eigenes Handicap,
+    nicht gegen die anderen. Damit ist eine Runde von jemandem mit Handicap 28
+    gleich viel wert wie eine von jemandem mit Handicap 6 — es kommt darauf an,
+    wie gut jemand <em>für sich selbst</em> gespielt hat.</p>
+
+  <p>Das Handicap bleibt dabei nicht stehen. Es wird nach jeder Runde neu
+    gerechnet und findet im Lauf der Saison von selbst die Höhe, auf der jemand
+    wirklich spielt. Wer sich steigert, bekommt weniger Schläge und muss mehr
+    liefern. Das hält die Liga bis zur letzten Woche offen.</p>
+
+  <h2>Die Saison auf einen Blick</h2>
+  <table>
+    <tr>
+      <td style="width:28mm"><strong>Woche 1–3</strong></td>
+      <td>Eichphase. Gespielt wird auf dem Startwert des Indoor-Handicaps. Die
+        Wochen zählen ganz normal für die Tabelle — nur das Handicap bleibt noch
+        stehen, bis die App genug gesehen hat.</td>
+    </tr>
+    <tr>
+      <td><strong>Woche 4–10</strong></td>
+      <td>Das gemessene Indoor-Handicap gilt, nach jeder Runde neu gerechnet.</td>
+    </tr>
+    <tr>
+      <td><strong>Nach Woche 10</strong></td>
+      <td>Die besten acht Wochen zählen, die zwei schlechtesten fallen weg. Der
+        Erste der Tabelle ist Grundsaison-Sieger.</td>
+    </tr>
+    <tr>
+      <td><strong>Playoffs</strong></td>
+      <td>Die Besten spielen Matchplay gegeneinander, eine Woche pro Runde. Der
+        Sieger des Finals ist Gesamtsieger.</td>
+    </tr>
+  </table>
+
+  <div class="box accent">
+    <h3>Die vier Sätze, auf die es ankommt</h3>
+    <ul class="plain">
+      <li><strong>18 Löcher, ein Versuch pro Woche.</strong> Es zählt die erste
+        Runde, die du abschliesst — kein zweiter Anlauf, wenn es schlecht lief.</li>
+      <li><strong>Nie allein spielen.</strong> Es braucht mindestens einen
+        Mitspieler, der die Karte danach bestätigt.</li>
+      <li><strong>Verpasste Woche = 0 Punkte.</strong> Zwei davon darfst du dir
+        leisten, sie fallen als Streichresultate weg.</li>
+      <li><strong>Jeder wählt einmal den Kurs.</strong> Eine Woche in der Saison
+        gehört dir.</li>
+    </ul>
+  </div>
+
+  <div class="foot"><span>Wintigolf League — Handbuch</span><span>2</span></div>
+</section>
+
+<!-- ====================== 3 — Erste Schritte ====================== -->
+<section class="page">
+  <div class="kicker">Erste Schritte</div>
+  <h1>Konto anlegen und Profil füllen</h1>
+  <p class="lead">Die Liga ist geschlossen. Hinein kommt man über den
+    Beitrittslink, den es von der Liga gibt — eine Einladungsmail verschickt die
+    App nicht.</p>
+
+  <div class="step">
+    <div class="n">1</div>
+    <div class="t"><b>Link öffnen</b>
+      <p>Der Link sieht aus wie <span class="num">wintigolf-league.vercel.app/#/join/ABC123</span>
+        und bringt den Liga-Code gleich mit. Wer die Seite ohne Link öffnet,
+        tippt den Code von Hand ins Formular.</p></div>
+  </div>
+  <div class="step">
+    <div class="n">2</div>
+    <div class="t"><b>Registrieren</b>
+      <p>Name, E-Mail, Passwort (mindestens acht Zeichen) und das Handicap, das
+        du draussen spielst. Die E-Mail ist gleichzeitig der Anmeldename und der
+        Weg, auf dem die Liga dich erreicht.</p></div>
+  </div>
+  <div class="step">
+    <div class="n">3</div>
+    <div class="t"><b>Zum Startbildschirm hinzufügen</b>
+      <p>Die App ist fürs Handy gebaut und lässt sich installieren: im Browser
+        auf <em>Teilen</em> und dann <em>Zum Home-Bildschirm</em>. Danach startet
+        sie wie eine normale App, ohne Adresszeile.</p></div>
+  </div>
+  <div class="step">
+    <div class="n">4</div>
+    <div class="t"><b>Profil füllen</b>
+      <p>Foto, Handicap draussen, Schlägerdistanzen. Das Foto ist das, was die
+        anderen in der Tabelle und am Termin sehen.</p></div>
+  </div>
+
+  <h2>Die zwei Handicaps</h2>
+  <p>In deinem Profil stehen zwei Zahlen, und sie bedeuten nicht dasselbe.</p>
+  <table>
+    <tr>
+      <td style="width:30mm"><strong>Draussen</strong></td>
+      <td>Dein Handicap vom Platz. Du trägst es selber ein, alle können es
+        sehen — es ist reine Information und wird nie verrechnet.</td>
+    </tr>
+    <tr>
+      <td><strong>Indoor</strong></td>
+      <td>Das Handicap, auf das in der Liga gespielt wird. Es startet bei
+        <strong>der Hälfte</strong> deines Outdoor-Handicaps und bewegt sich ab
+        Woche 4 von selbst.</td>
+    </tr>
+  </table>
+
+  <div class="box warn">
+    <h3>Solange die Saison noch nicht läuft</h3>
+    <p>Dein Indoor-Handicap kannst du bearbeiten, bis die <strong>erste Runde
+      der Saison startet</strong>. Danach ist es dem System überlassen. Wenn der
+      Startwert nicht passt, ist jetzt der Moment, das zu sagen — nicht in
+      Woche 5.</p>
+  </div>
+
+  <p class="muted">Passwort vergessen? Auf der Anmeldeseite anfordern, es kommt
+    eine Mail mit einem Link.</p>
+
+  <div class="foot"><span>Wintigolf League — Handbuch</span><span>3</span></div>
+</section>
+
+<!-- ====================== 4 — Die App ====================== -->
+<section class="page">
+  <div class="kicker">Die App</div>
+  <h1>Fünf Reiter, mehr nicht</h1>
+  <p class="lead">Unten stehen fünf Knöpfe, oben rechts die Glocke und dein
+    Bild. Damit ist die ganze Navigation erklärt.</p>
+
+  <h2>Unten</h2>
+  <table>
+    <tr><td style="width:26mm"><strong>Liga</strong></td>
+      <td>Die Tabelle. Dazu der Verlauf über die Wochen als Kurve, die Power
+        Rankings und der Weg zu allen Wochen, zu den Regeln und zu den Playoffs.
+        Das ist die Startseite.</td></tr>
+    <tr><td><strong>Woche</strong></td>
+      <td>Die laufende Woche: welcher Kurs, bis wann, die verbindlichen
+        Simulator-Einstellungen, deine Karte, die Rangliste der Woche und wer
+        noch nicht abgegeben hat. Von hier geht es zur Score-Eingabe.</td></tr>
+    <tr><td><strong>Termine</strong></td>
+      <td>Wer wann am Simulator spielt. Termin ausschreiben, zusagen, Flight
+        zusammenbekommen.</td></tr>
+    <tr><td><strong>Clubhaus</strong></td>
+      <td>Das Forum. Pro Spielwoche entsteht automatisch ein Thema, eigene
+        Themen kann jeder eröffnen.</td></tr>
+    <tr><td><strong>Profil</strong></td>
+      <td>Deine Zahlen, deine Runden, deine Abzeichen — und die Einstellungen.</td></tr>
+  </table>
+
+  <h2>Oben</h2>
+  <div class="rule"><b>Die Glocke</b><span>Mitteilungen: Zusagen zu deinem
+    Termin, Karten, die auf deine Bestätigung warten, Antworten im Clubhaus,
+    Kommentare an deiner Karte. Ein grüner Punkt heisst: etwas Neues.</span></div>
+  <div class="rule"><b>Dein Bild</b><span>Der schnelle Weg ins Profil.</span></div>
+  <div class="rule"><b>Das Kartensymbol</b><span>Sieht nur der Admin — die
+    Verwaltung der Liga.</span></div>
+
+  <h2>Was dir die App von sich aus schickt</h2>
+  <p>Vier Mails, mehr nicht. Alles andere findet in der App statt.</p>
+  <ul class="plain">
+    <li><strong>Am Morgen um 06:00</strong>, wenn der Abgabeschluss in weniger
+      als 24 Stunden ist und von dir noch keine Karte da ist.</li>
+    <li><strong>Eine Karte wartet auf deine Bestätigung</strong> — jemand hat
+      dich als Zähler gewählt.</li>
+    <li><strong>Deine Karte wurde abgelehnt.</strong></li>
+    <li><strong>Passwort zurücksetzen</strong>, wenn du es anforderst.</li>
+  </ul>
+  <p class="muted">Kein Newsletter, keine Werbung, keine Mail bei jedem
+    Kommentar.</p>
+
+  <div class="foot"><span>Wintigolf League — Handbuch</span><span>4</span></div>
+</section>
+
+<!-- ====================== 5 — Die Spielwoche ====================== -->
+<section class="page">
+  <div class="kicker">Der Ablauf</div>
+  <h1>Eine Spielwoche, Schritt für Schritt</h1>
+  <p class="lead">Von Montag bis Sonntag — oder in dem Fenster, das für diese
+    Woche gesetzt ist. Es steht immer oben in der Woche, samt Countdown.</p>
+
+  <div class="step">
+    <div class="n">1</div>
+    <div class="t"><b>Der Kurs steht fest</b>
+      <p>Sobald die Woche freigeschaltet ist, siehst du unter <em>Woche</em> den
+        Kurs mit Par, Stroke-Index, Rating, Slope und Länge. Wer den Kurs
+        aussucht, steht schon vorher fest — es ist jede Woche jemand anderes.</p></div>
+  </div>
+  <div class="step">
+    <div class="n">2</div>
+    <div class="t"><b>Termin finden</b>
+      <p>Unter <em>Termine</em> entweder zusagen oder selber einen ausschreiben.
+        Es gibt nur einen Simulator, also blockiert ein Termin die Zeit für alle
+        anderen. Höchstens vier pro Flight.</p></div>
+  </div>
+  <div class="step">
+    <div class="n">3</div>
+    <div class="t"><b>Spielen</b>
+      <p>Zu zweit bis zu viert, 18 Löcher, mit den Einstellungen von Seite 6.
+        Keine Proberunde auf dem Wochenkurs.</p></div>
+  </div>
+  <div class="step">
+    <div class="n">4</div>
+    <div class="t"><b>Karte eintragen</b>
+      <p>Jeder trägt seine <strong>eigene</strong> Karte ein, Loch 1 bis 18. Das
+        geht schon während der Runde — die Karte lässt sich als
+        <span class="tag amber">Entwurf</span> speichern. Die Brutto-Summe steht
+        gross daneben, damit ein Tippfehler auffällt.</p></div>
+  </div>
+  <div class="step">
+    <div class="n">5</div>
+    <div class="t"><b>Beleg hochladen und Zähler wählen</b>
+      <p>Ein Foto des GSPro-Abschlussbildschirms. Ein Foto genügt für den ganzen
+        Flight, wenn alle Namen darauf lesbar sind. Dann wählst du einen
+        Mitspieler als <strong>Zähler</strong> — der bekommt deine Karte zur
+        Freigabe.</p></div>
+  </div>
+  <div class="step">
+    <div class="n">6</div>
+    <div class="t"><b>Bestätigt</b>
+      <p>Der Zähler vergleicht Karte und Foto und gibt frei. Danach steht die
+        Runde fest, die Punkte sind in der Tabelle und das Handicap wird neu
+        gerechnet.</p></div>
+  </div>
+
+  <h2>Was die Zustände bedeuten</h2>
+  <div class="rule"><b><span class="tag amber">Entwurf</span></b>
+    <span>Angefangen, noch nicht abgegeben. Zählt nirgends.</span></div>
+  <div class="rule"><b><span class="tag amber">Unbestätigt</span></b>
+    <span>Abgegeben, der Zähler hat noch nicht geschaut. Die Punkte stehen
+      vorläufig in der Tabelle und sind als unbestätigt markiert.</span></div>
+  <div class="rule"><b><span class="tag">Bestätigt</span></b>
+    <span>Der Zähler hat freigegeben. Die Runde steht.</span></div>
+  <div class="rule"><b><span class="tag red">Abgelehnt</span></b>
+    <span>Der Zähler hat einen Fehler gefunden. Die Karte muss neu eingetragen
+      werden — du bekommst eine Mail mit dem Grund.</span></div>
+  <div class="rule"><b><span class="tag">Vom Admin korrigiert</span></b>
+    <span>Eine bestätigte Karte wurde nachträglich geändert. Das bleibt sichtbar
+      markiert, und das Handicap wird neu gerechnet.</span></div>
+
+  <div class="foot"><span>Wintigolf League — Handbuch</span><span>5</span></div>
+</section>
+
+<!-- ====================== 6 — Spielregeln ====================== -->
+<section class="page">
+  <div class="kicker">Am Simulator</div>
+  <h1>So wird gespielt</h1>
+  <p class="lead">Diese Einstellungen gelten für alle und stehen in der App bei
+    jeder Woche. Wer anders einstellt, spielt eine andere Liga.</p>
+
+  <table>
+    <tr><td style="width:56mm"><strong>Gimmie-Distanz</strong></td><td class="num">1.2 m</td></tr>
+    <tr><td><strong>Tee-Positionen</strong></td><td>Keine Änderungen — alle spielen dasselbe Tee</td></tr>
+    <tr><td><strong>Wind</strong></td><td>Aus</td></tr>
+    <tr><td><strong>Green Speed / Firmness</strong></td><td>Standard</td></tr>
+    <tr><td><strong>Mulligans</strong></td><td>Keine</td></tr>
+    <tr><td><strong>Proberunden auf dem Wochenkurs</strong></td><td>Nicht erlaubt</td></tr>
+    <tr><td><strong>Allein spielen</strong></td><td>Nicht erlaubt</td></tr>
+    <tr><td><strong>Runde</strong></td><td>Immer 18 Löcher — neun gibt es nicht</td></tr>
+    <tr><td><strong>Versuche</strong></td><td>Einer pro Woche; es zählt die erste abgeschlossene Runde</td></tr>
+  </table>
+
+  <h2>Wann es null Punkte gibt</h2>
+  <ul class="plain">
+    <li><strong>Loch nicht fertig gespielt</strong> — null Punkte für dieses Loch.</li>
+    <li><strong>Runde abgebrochen</strong> — alle Restlöcher null. Die Runde
+      zählt trotzdem als eingereicht, sie ist also verbraucht.</li>
+    <li><strong>Woche verpasst</strong> — null Punkte für die Woche. Zwei davon
+      fallen als Streichresultat weg.</li>
+    <li><strong>Keinen Mitspieler gefunden</strong> — null Punkte. In Ausnahmen
+      kann der Admin eine Einzelrunde freigeben und selber bestätigen; das ist
+      die Ausnahme und nicht der Normalfall.</li>
+  </ul>
+
+  <div class="box">
+    <h3>Warum nie allein?</h3>
+    <p>Weil eine Karte, die niemand gesehen hat, nicht prüfbar ist. Es geht nicht
+      um Misstrauen, sondern darum, dass die Zahlen am Ende etwas wert sind — und
+      darum, dass die Liga ein Abend ist und nicht eine Datei.</p>
+  </div>
+
+  <div class="box">
+    <h3>Warum keine Proberunde auf dem Wochenkurs?</h3>
+    <p>Weil der Kurs jede Woche neu ist und das für alle gleichzeitig gilt. Wer
+      ihn vorher dreimal gespielt hat, spielt einen anderen Platz als die
+      anderen. Andere Kurse üben: so viel man will.</p>
+  </div>
+
+  <div class="foot"><span>Wintigolf League — Handbuch</span><span>6</span></div>
+</section>
+
+<!-- ====================== 7 — Punkte ====================== -->
+<section class="page">
+  <div class="kicker">Die Punkte</div>
+  <h1>Netto-Stableford, in einem Beispiel</h1>
+  <p class="lead">Nicht die Schläge zählen, sondern Punkte pro Loch — und zwar
+    gegen das Par, nachdem deine Vorgabeschläge abgezogen sind.</p>
+
+  <h2>Schritt 1 — wie viele Schläge du bekommst</h2>
+  <div class="formula">Course Handicap  = Handicap Index × (Slope / 113) + (Course Rating − Par)
+Playing Handicap = Course Handicap × 100 %</div>
+  <p>Ein Beispiel: Indoor-Handicap <span class="num">12.4</span>, der Kurs hat
+    Slope <span class="num">130</span>, Course Rating <span class="num">71.2</span>
+    und Par <span class="num">72</span>.</p>
+  <div class="formula">12.4 × (130 / 113) + (71.2 − 72) = 13.47  →  <b>13 Schläge</b></div>
+  <p>Diese 13 Schläge werden nach <strong>Stroke-Index</strong> verteilt: die 13
+    schwersten Löcher des Platzes bekommen je einen. Wären es 20 Schläge, bekäme
+    jedes Loch einen und die beiden schwersten einen zweiten.</p>
+
+  <h2>Schritt 2 — die Punkte pro Loch</h2>
+  <div class="cols">
+    <div>
+      <div class="rule wide"><b>Doppelbogey oder schlechter</b><span class="num">0</span></div>
+      <div class="rule wide"><b>Bogey</b><span class="num">1</span></div>
+      <div class="rule wide"><b>Par</b><span class="num">2</span></div>
+    </div>
+    <div>
+      <div class="rule wide"><b>Birdie</b><span class="num">3</span></div>
+      <div class="rule wide"><b>Eagle</b><span class="num">4</span></div>
+      <div class="rule wide"><b>Albatros</b><span class="num">5</span></div>
+    </div>
+  </div>
+  <p style="margin-top:3mm">Ein Loch mit Par 4 und Stroke-Index 5: dort bekommst du einen Vorgabeschlag.
+    Du brauchst 5 Schläge, minus 1 ist netto 4 — das ist Par, also
+    <strong>2 Punkte</strong>. Hättest du 4 gebraucht, wäre es netto 3 gewesen:
+    ein Birdie und <strong>3 Punkte</strong>.</p>
+
+  <div class="box accent">
+    <h3>36 ist die Null</h3>
+    <p>Wer genau auf sein Handicap spielt, kommt auf <strong>36 Punkte</strong> —
+      egal auf welchem Platz, egal mit welchem Handicap. Alles darüber ist besser
+      als das eigene Handicap, alles darunter schlechter. Deshalb ist 36 die
+      Zahl, an der sich in dieser Liga alles misst: die Tabelle, der Vergleich
+      zwischen zwei Spielern mit ganz verschiedenen Handicaps und die Frage, ob
+      deine Zahl nach unten geht.</p>
+  </div>
+
+  <h2>Was in der Tabelle landet</h2>
+  <p>Die Summe deiner Stableford-Punkte aus der Runde — eine Zahl zwischen 0 und,
+    realistisch, Mitte 40. Die Brutto-Schläge stehen daneben, sie zählen aber nur
+    für die Statistik und für die Handicap-Rechnung.</p>
+
+  <div class="foot"><span>Wintigolf League — Handbuch</span><span>7</span></div>
+</section>
+
+<!-- ====================== 8 — Handicap ====================== -->
+<section class="page">
+  <div class="kicker">Das Handicap</div>
+  <h1>Warum sich deine Zahl bewegt</h1>
+  <p class="lead">Das Indoor-Handicap ist der Kern der Liga. Es sorgt dafür, dass
+    jede Runde gegen den eigenen Massstab läuft — und dass dieser Massstab
+    ehrlich bleibt.</p>
+
+  <h2>Der Fahrplan</h2>
+  <table>
+    <tr><td style="width:34mm"><strong>Zum Start</strong></td>
+      <td>Dein Indoor-Handicap ist <strong>die Hälfte</strong> deines
+        Outdoor-Handicaps. Drinnen spielt man besser: kein Wind, kein Regen,
+        perfekte Lage, jede Distanz auf dem Schirm.</td></tr>
+    <tr><td><strong>Woche 1–3</strong></td>
+      <td>Eichphase. Gespielt wird auf dem Startwert, die Zahl bleibt stehen.
+        Die Wochen zählen für die Tabelle ganz normal.</td></tr>
+    <tr><td><strong>Ab Woche 4</strong></td>
+      <td>Das gemessene Handicap gilt und wird nach <strong>jeder</strong> Runde
+        neu gerechnet.</td></tr>
+  </table>
+
+  <h2>Wie gerechnet wird</h2>
+  <p>Nach dem World Handicap System, demselben Verfahren wie draussen. Aus jeder
+    Runde entsteht ein <strong>Differential</strong> — wie gut die Runde,
+    gemessen an der Schwierigkeit des Platzes, war:</p>
+  <div class="formula">Differential = (113 / Slope) × (korrigiertes Brutto − Course Rating)</div>
+  <p>«Korrigiert» heisst: jedes Loch wird bei <strong>Netto-Doppelbogey</strong>
+    gedeckelt. Die 9 auf Loch 7, weil der Ball dreimal im Wasser lag, verzerrt
+    dein Handicap also nicht — für die Punkte zählt sie trotzdem voll.</p>
+  <p>Dein Handicap ist dann der Schnitt deiner <strong>besten</strong>
+    Differentials. Zu Beginn, wenn es erst wenige Runden gibt, reicht das
+    tiefste; mit mehr Runden werden es mehr. Eine schlechte Runde verschlechtert
+    dein Handicap also kaum — sie wird nur nicht mitgezählt.</p>
+
+  <div class="box">
+    <h3>Warum die Hälfte als Startwert?</h3>
+    <p>Weil drinnen fast alles wegfällt, was draussen Schläge kostet: kein Wind,
+      kein Regen, keine Hanglage, kein nasses Rough — und auf dem Schirm steht
+      jede Distanz auf den Meter. Die Hälfte ist eine Annahme, kein Messwert.
+      Sie muss nur ungefähr stimmen, denn ab Woche 4 misst die App selber.</p>
+  </div>
+
+  <div class="foot"><span>Wintigolf League — Handbuch</span><span>8</span></div>
+</section>
+
+<!-- ====================== 9 — Handicap, Teil 2 ====================== -->
+<section class="page">
+  <div class="kicker">Das Handicap</div>
+  <h1>Wie viele Runden zählen</h1>
+  <p class="lead">Je mehr Runden du gespielt hast, desto mehr davon fliessen in
+    deine Zahl ein. Am Anfang zählt nur die beste — mit einem Abzug, weil eine
+    einzelne Runde noch wenig beweist.</p>
+
+  <table>
+    <tr><th class="num" style="width:22mm">Runden</th><th>Verwendet wird</th><th class="num" style="width:26mm">Korrektur</th></tr>
+    <tr><td class="num">3</td><td>das tiefste Differential</td><td class="num">−2.0</td></tr>
+    <tr><td class="num">4</td><td>das tiefste Differential</td><td class="num">−1.0</td></tr>
+    <tr><td class="num">5</td><td>das tiefste Differential</td><td class="num">—</td></tr>
+    <tr><td class="num">6</td><td>Schnitt der 2 tiefsten</td><td class="num">−1.0</td></tr>
+    <tr><td class="num">7–8</td><td>Schnitt der 2 tiefsten</td><td class="num">—</td></tr>
+    <tr><td class="num">9–11</td><td>Schnitt der 3 tiefsten</td><td class="num">—</td></tr>
+    <tr><td class="num">12–14</td><td>Schnitt der 4 tiefsten</td><td class="num">—</td></tr>
+  </table>
+  <p class="muted">Darüber hinaus geht es entsprechend weiter, bis zu den acht
+    tiefsten aus zwanzig Runden. In einer Saison mit zehn Wochen und Playoffs
+    bewegst du dich in den oberen Zeilen.</p>
+
+  <h2>Die vier Schutzschrauben</h2>
+  <div class="rule"><b>Höchstens ±2.0 pro Runde</b>
+    <span>Eine einzelne Runde kippt dein Handicap nie.</span></div>
+  <div class="rule"><b>Soft Cap</b>
+    <span>Nach oben steigt es nie mehr als 3.0 über deinen Tiefstwert der
+      Saison. Eine schlechte Phase macht dich nicht wieder zum Anfänger.</span></div>
+  <div class="rule"><b>Exceptional Score</b>
+    <span>Eine Runde weit über deinem Niveau zieht zusätzlich ab: 7 bis 10 besser
+      als dein Handicap nochmals −1.0, ab 10 besser −2.0.</span></div>
+  <div class="rule"><b>Grenzen</b>
+    <span>Höchstens 54.0, tiefstens −4.0.</span></div>
+
+  <div class="box">
+    <h3>Drei Dinge, die oft gefragt werden</h3>
+    <ul class="plain">
+      <li><strong>Eine Runde wird nie rückwirkend umgerechnet.</strong> Mit
+        welchem Handicap du gespielt hast, steht in der Runde selbst und bleibt
+        dort.</li>
+      <li><strong>Auch ein Streichresultat bewegt dein Handicap.</strong>
+        Gespielt ist gespielt — nur aus der Tabelle fällt es heraus.</li>
+      <li><strong>Eine verpasste Woche ändert nichts.</strong> Null Punkte in der
+        Tabelle, aber keine Runde, also auch keine Anpassung.</li>
+    </ul>
+  </div>
+
+  <p class="muted">Die Liga kann alternativ nach dem CONGU-Verfahren rechnen
+    (Pufferzone 35–37 Punkte, darüber −0.2 pro Punkt, darunter +0.2). Welches
+    Verfahren läuft, steht auf der Regelseite in der App.</p>
+
+  <div class="foot"><span>Wintigolf League — Handbuch</span><span>9</span></div>
+</section>
+
+<!-- ====================== 9 — Tabelle ====================== -->
+<section class="page">
+  <div class="kicker">Tabelle und Rankings</div>
+  <h1>Wer vorne steht — und warum</h1>
+
+  <h2>Die Saisontabelle</h2>
+  <p>Die Summe deiner Netto-Stableford-Punkte aus den <strong>besten acht von
+    zehn</strong> Wochen. Die zwei schlechtesten fallen weg, verpasste Wochen mit
+    null Punkten zuerst.</p>
+  <div class="box accent">
+    <p style="margin:0">Das heisst praktisch: <strong>zwei Wochen darfst du
+      verpassen</strong>, ohne dass es dich die Saison kostet. Eine dritte tut
+      weh, denn dann fällt eine echte Runde aus der Wertung.</p>
+  </div>
+
+  <h3>Bei Gleichstand entscheidet, in dieser Reihenfolge</h3>
+  <ol>
+    <li>die bessere einzelne Runde</li>
+    <li>mehr Wochensiege</li>
+    <li>das tiefere Indoor-Handicap</li>
+  </ol>
+
+  <h2>Power Rankings</h2>
+  <p>Eine zweite Liste, die etwas anderes misst: nicht die Saison, sondern die
+    <strong>Form der letzten drei Runden</strong> — Schnitt, Konstanz und ein
+    Trendpfeil. Wer spät dazukommt oder einen schlechten Start hatte, steht hier
+    oft ganz woanders als in der Tabelle.</p>
+
+  <h2>Was du dir sonst noch anschauen kannst</h2>
+  <div class="rule"><b>Verlauf</b><span>Die Tabelle als Kurve über die Wochen —
+    wo du jemanden überholt hast und wo du abgerissen bist.</span></div>
+  <div class="rule"><b>Handicap-Verlauf</b><span>Deine Zahl über die Saison, auf
+    deiner Spielerseite.</span></div>
+  <div class="rule"><b>Loch für Loch</b><span>In der Wochenansicht: wie alle auf
+    demselben Platz an denselben Löchern gespielt haben. Dort sieht man, welches
+    Loch die Woche entschieden hat.</span></div>
+  <div class="rule"><b>Jede Karte</b><span>Alle Karten sind für alle einsehbar,
+    Loch für Loch, samt Beleg. Dazu kann man kommentieren und mit Emoji
+    reagieren.</span></div>
+
+  <h2>Abzeichen</h2>
+  <p>Für das, was eine Saison erzählenswert macht:</p>
+  <p class="muted">Eagle · Hole-in-One · Wochensieg (mit Zähler) · grösster
+    Handicap-Cut · beste Runde der Saison · Albatros · erste Runde · alle zehn
+    Wochen gespielt.</p>
+
+  <div class="foot"><span>Wintigolf League — Handbuch</span><span>10</span></div>
+</section>
+
+<!-- ====================== 10 — Dein Kurs ====================== -->
+<section class="page">
+  <div class="kicker">Deine Woche</div>
+  <h1>Wenn du den Kurs aussuchst</h1>
+  <p class="lead">Jeder bestimmt einmal in der Saison, worauf alle spielen. Welche
+    Woche dir gehört, legt der Admin fest — du siehst es in der Liga-Ansicht,
+    sobald es soweit ist.</p>
+
+  <div class="box warn">
+    <h3>Deadline</h3>
+    <p><strong>Sonntag 23:59 vor deiner Woche.</strong> Wer bis dahin nichts
+      eingetragen hat, dem wählt der Admin einen Kurs — und der fällt dann
+      vielleicht nicht so aus, wie du ihn gewählt hättest.</p>
+  </div>
+
+  <h2>So geht es</h2>
+  <div class="step">
+    <div class="n">1</div>
+    <div class="t"><b>Kurs aus der GSPro-Liste wählen</b>
+      <p>Die App hat die Liste der Plätze, die es in GSPro wirklich gibt. Tippen,
+        suchen, anklicken — Par und Stroke-Index für alle 18 Löcher, Rating,
+        Slope und Länge kommen von selbst ins Formular.</p></div>
+  </div>
+  <div class="step">
+    <div class="n">2</div>
+    <div class="t"><b>Tee wählen</b>
+      <p>Von welchem Tee gespielt wird, entscheidest du. Rating, Slope und Länge
+        hängen daran.</p></div>
+  </div>
+  <div class="step">
+    <div class="n">3</div>
+    <div class="t"><b>Zahlen prüfen und speichern</b>
+      <p>Alles steht im Formular und ist änderbar, bevor du speicherst. Danach
+        sehen alle die Kursvorschau.</p></div>
+  </div>
+
+  <h2>Die Bedingungen an einen Kurs</h2>
+  <div class="rule"><b>Länge</b><span>Zwischen <span class="num">5200</span> und
+    <span class="num">6300</span> Metern. Kürzer oder länger nimmt die App nicht
+    an.</span></div>
+  <div class="rule"><b>Nur einmal pro Saison</b><span>Ein Platz, der schon dran
+    war, ist weg.</span></div>
+  <div class="rule"><b>Rating und Slope müssen her</b><span>Ohne echtes Rating
+    lässt sich kein Handicap rechnen. Die App holt sie aus GSPro, sonst aus der
+    Kursdatenbank. Gibt es nirgends welche, muss ein anderer Platz her.</span></div>
+  <div class="rule"><b>Stroke-Index für alle 18</b><span>Er entscheidet, wo die
+    Vorgabeschläge hinfallen. Jede Zahl von 1 bis 18 genau einmal.</span></div>
+
+  <div class="box">
+    <h3>Steht dein Platz nicht in der Liste?</h3>
+    <p>Dann geht es über ein Bild der Scorecard — als Adresse oder als Foto, die
+      App liest Par und Stroke-Index daraus. Und zur Not von Hand: achtzehn
+      Zeilen, zwei Zahlen pro Zeile.</p>
+  </div>
+
+  <p class="muted">Ein Tipp: Was den Reiz ausmacht, ist nicht der schwerste Platz.
+    Ein Kurs, den noch niemand kennt, macht die Woche interessanter als einer,
+    auf dem alle schon hundert Runden gedreht haben.</p>
+
+  <div class="foot"><span>Wintigolf League — Handbuch</span><span>11</span></div>
+</section>
+
+<!-- ====================== 11 — Termine und Clubhaus ====================== -->
+<section class="page">
+  <div class="kicker">Drumherum</div>
+  <h1>Termine, Clubhaus, Mitteilungen</h1>
+
+  <h2>Termine</h2>
+  <p>Es gibt einen Simulator und mehrere Leute, die darauf spielen wollen. Der
+    Terminplaner löst das ohne Gruppenchat.</p>
+  <ul class="plain">
+    <li><strong>Jeder kann ausschreiben:</strong> Datum, Uhrzeit, Spielwoche,
+      dazu eine Notiz. Die anderen sagen zu — damit steht der Flight.</li>
+    <li><strong>Höchstens vier Zusagen.</strong> Der fünfte sieht «voll».</li>
+    <li><strong>Die Dauer rechnet die App:</strong> eine Stunde pro zugesagter
+      Person, mindestens zwei. Überlappende Termine werden blockiert.</li>
+    <li><strong>In den eigenen Kalender</strong> als .ics-Datei oder per
+      Google-Link.</li>
+    <li><strong>Die Runde hängt am Termin.</strong> Im Nachhinein ist sichtbar,
+      wer wann mit wem gespielt hat.</li>
+  </ul>
+
+  <h2>Clubhaus</h2>
+  <p>Das Forum der Liga. Zu jeder Spielwoche entsteht automatisch ein Thema —
+    dort landet, was zur Woche zu sagen ist. Eigene Themen kann jeder eröffnen.</p>
+  <p>Dazu kann an <strong>jeder Karte</strong> kommentiert und mit Emoji reagiert
+    werden. Private Einzelnachrichten gibt es bewusst nicht: was die Liga
+    betrifft, soll die Liga lesen können.</p>
+
+  <h2>Mitteilungen</h2>
+  <p>Die Glocke oben rechts sammelt alles, was dich betrifft: Zusagen zu deinem
+    Termin, Karten, die auf deine Bestätigung warten, Antworten im Clubhaus,
+    Kommentare an deiner Karte. Ein grüner Punkt heisst, dass etwas Neues da
+    ist.</p>
+
+  <div class="box">
+    <h3>Die Umgangsform</h3>
+    <p>Bestätige Karten zügig — jemand wartet darauf, dass seine Punkte in die
+      Tabelle kommen. Lehnst du eine ab, schreib dazu, was nicht stimmt; der
+      andere muss sie sonst blind neu eintragen. Und wenn du einen Termin
+      ausschreibst, auf den niemand zusagt: frag im Clubhaus nach, es liegt
+      meistens nur an der Uhrzeit.</p>
+  </div>
+
+  <div class="foot"><span>Wintigolf League — Handbuch</span><span>12</span></div>
+</section>
+
+<!-- ====================== 12 — Playoffs ====================== -->
+<section class="page">
+  <div class="kicker">Nach Woche 10</div>
+  <h1>Die Playoffs</h1>
+  <p class="lead">Die Grundsaison bestimmt, wer dabei ist und wer wen bekommt.
+    Danach ist der Tabellenstand egal: im Matchplay zählt nur noch das eine
+    Match.</p>
+
+  <h2>Wer dabei ist</h2>
+  <p>Je nach Einstellung die <strong>Top 4</strong> oder die <strong>Top 8</strong>
+    der Saisontabelle. Das Bracket ist so gesetzt, dass sich der Erste und der
+    Zweite frühestens im Finale treffen: <span class="num">1–8</span>,
+    <span class="num">4–5</span>, <span class="num">3–6</span>,
+    <span class="num">2–7</span>.</p>
+
+  <h2>Wie gespielt wird</h2>
+  <div class="rule"><b>Matchplay</b><span>Nicht Punkte sammeln, sondern Löcher
+    gewinnen. Wer mehr Löcher führt, als noch zu spielen sind, hat gewonnen —
+    daher Ergebnisse wie «3&amp;2».</span></div>
+  <div class="rule"><b>Die App rechnet</b><span>Beide tragen ihre eigene Karte
+    ein und bestätigen sich gegenseitig wie immer. Das Matchergebnis rechnet die
+    App Loch für Loch selber aus.</span></div>
+  <div class="rule"><b>Schläge</b><span>Nach dem vollen Handicap-Unterschied,
+    verteilt nach Stroke-Index. Der bessere Spieler gibt dem anderen die
+    Differenz.</span></div>
+  <div class="rule"><b>Der Kurs</b><span>Wählt der höher gesetzte Spieler,
+    dieselben Regeln wie in der Saison.</span></div>
+  <div class="rule"><b>Eine Woche pro Runde</b><span>Gleiche Deadline-Logik wie
+    sonst auch.</span></div>
+  <div class="rule"><b>Gleichstand nach 18</b><span>Stechen ab Loch 1.</span></div>
+  <div class="rule"><b>Match kommt nicht zustande</b><span>Der höher gesetzte
+    Spieler kommt weiter.</span></div>
+
+  <h2>Die zwei Titel</h2>
+  <div class="cols">
+    <div class="box accent">
+      <h3>Grundsaison-Sieger</h3>
+      <p>Der Erste der Tabelle nach zehn Wochen. Der Titel für Konstanz — zehn
+        Wochen lang jede Woche liefern.</p>
+    </div>
+    <div class="box accent">
+      <h3>Gesamtsieger</h3>
+      <p>Der Sieger des Finals. Der Titel für den, der am Ende die Nerven
+        behält.</p>
+    </div>
+  </div>
+  <p class="muted">Ob es ein Spiel um Platz 3 gibt, entscheidet die Liga vorher.</p>
+
+  <h2>Und danach?</h2>
+  <p>Die Saison bleibt als Archiv erhalten, mit allen Runden und allen Karten.
+    Eine neue Saison startet mit deinem aktuellen Indoor-Handicap als Startwert —
+    die Eichphase fällt dann weg, du bringst deine Zahl ja schon mit.</p>
+
+  <div class="foot"><span>Wintigolf League — Handbuch</span><span>13</span></div>
+</section>
+
+<!-- ====================== 13 — Fragen ====================== -->
+<section class="page">
+  <div class="kicker">Kurz gefragt</div>
+  <h1>Häufige Fragen</h1>
+
+  <h3>Ich habe kein Handicap. Kann ich mitspielen?</h3>
+  <p>Ja. Dann wird ein Startwert geschätzt, und spätestens ab Woche 4 rechnet die
+    App mit dem, was du wirklich spielst. Nach drei Runden ist die Zahl in der
+    Regel näher an der Wahrheit als jedes Bauchgefühl.</p>
+
+  <h3>Ich bin erst in Woche 3 dazugekommen. Ist die Saison für mich gelaufen?</h3>
+  <p>Nicht unbedingt. Entweder du bekommst für die verpassten Wochen null Punkte
+    und spielst normal mit — zwei davon fallen als Streichresultat weg — oder der
+    Admin nimmt dich ab deiner ersten Woche auf, dann zählen nur die restlichen.
+    Die Power Rankings zeigen deine Form ohnehin unabhängig davon.</p>
+
+  <h3>Mein Mitspieler bestätigt nicht. Was jetzt?</h3>
+  <p>Die Runde steht als <span class="tag amber">unbestätigt</span> in der
+    Tabelle und zählt vorläufig mit. Erinnere ihn im Clubhaus. Wenn es dabei
+    bleibt, kann der Admin anhand des Belegs selber bestätigen.</p>
+
+  <h3>Ich habe mich vertippt, die Karte ist schon bestätigt.</h3>
+  <p>Sag es dem Admin. Er kann eine bestätigte Karte korrigieren — das bleibt
+    sichtbar als «vom Admin korrigiert» markiert, und das Handicap wird neu
+    gerechnet.</p>
+
+  <h3>Die Runde ist mir völlig misslungen. Noch einmal spielen?</h3>
+  <p>Nein. Ein Versuch pro Woche, es zählt die erste abgeschlossene Runde. Das
+    ist genau der Punkt, an dem sich eine Liga von einem Abend am Simulator
+    unterscheidet — und die zwei Streichresultate sind dafür da.</p>
+
+  <h3>Wir waren zu dritt. Reicht ein Foto?</h3>
+  <p>Ja, wenn alle Namen darauf lesbar sind. Jeder trägt seine eigene Karte ein,
+    aber das Foto vom Abschlussbildschirm gilt für alle.</p>
+
+  <h3>Warum sinkt mein Handicap nach einer guten Runde nur wenig?</h3>
+  <p>Weil es der Schnitt mehrerer Runden ist und pro Runde höchstens 2.0 wandert.
+    Eine gute Runde ist ein Hinweis, drei gute sind ein Beweis — erst dann zieht
+    die Zahl nach.</p>
+
+  <h3>Kann ich meine Karte während der Runde eintragen?</h3>
+  <p>Ja, genau dafür gibt es den Entwurf. Loch für Loch tippen, die App springt
+    von selbst weiter. Abgegeben wird am Schluss.</p>
+
+  <h3>Wo sehe ich, bis wann ich Zeit habe?</h3>
+  <p>Unter <em>Woche</em>, ganz oben, mit Countdown. Und wenn der Abgabeschluss in
+    weniger als 24 Stunden ist und von dir noch nichts da ist, kommt am Morgen um
+    06:00 eine Mail.</p>
+
+  <h3>Meine Frage steht hier nicht.</h3>
+  <p>Die Regelseite in der App — über <em>Liga</em> erreichbar — zeigt immer die
+    Werte, die gerade gelten, auch wenn die Liga etwas angepasst hat. Alles
+    andere: im Clubhaus fragen.</p>
+
+  <div class="foot"><span>Wintigolf League — Handbuch</span><span>14</span></div>
+</section>
+
+<!-- ====================== 14 — Spickzettel ====================== -->
+<section class="page cheat">
+  <div class="kicker">Zum Aufhängen</div>
+  <h1>Spickzettel für den Simulator</h1>
+
+  <div class="cols">
+    <div>
+      <h2>Einstellungen</h2>
+      <div class="rule wide"><b>Gimmie</b><span class="num">1.2 m</span></div>
+      <div class="rule wide"><b>Tees</b><span>nicht ändern</span></div>
+      <div class="rule wide"><b>Wind</b><span>aus</span></div>
+      <div class="rule wide"><b>Green / Firmness</b><span>Standard</span></div>
+      <div class="rule wide"><b>Mulligans</b><span>keine</span></div>
+      <div class="rule wide"><b>Löcher</b><span class="num">18</span></div>
+
+      <h2>Immer</h2>
+      <ul class="plain">
+        <li>Nie allein — mindestens zu zweit</li>
+        <li>Ein Versuch pro Woche</li>
+        <li>Keine Proberunde auf dem Wochenkurs</li>
+        <li>Foto vom Abschlussbildschirm</li>
+      </ul>
+
+      <h2>Punkte je Loch</h2>
+      <div class="rule wide"><b>Doppelbogey oder mehr</b><span class="num">0</span></div>
+      <div class="rule wide"><b>Bogey</b><span class="num">1</span></div>
+      <div class="rule wide"><b>Par</b><span class="num">2</span></div>
+      <div class="rule wide"><b>Birdie</b><span class="num">3</span></div>
+      <div class="rule wide"><b>Eagle</b><span class="num">4</span></div>
+      <div class="rule wide"><b>Albatros</b><span class="num">5</span></div>
+    </div>
+    <div>
+      <h2>Nach der Runde</h2>
+      <div class="step">
+        <div class="n">1</div>
+        <div class="t"><b>Karte eintragen</b><p>Loch 1 bis 18, die eigene</p></div>
+      </div>
+      <div class="step">
+        <div class="n">2</div>
+        <div class="t"><b>Beleg hochladen</b><p>Foto des Abschlussbildschirms</p></div>
+      </div>
+      <div class="step">
+        <div class="n">3</div>
+        <div class="t"><b>Zähler wählen</b><p>Ein Mitspieler gibt frei</p></div>
+      </div>
+
+      <div class="box" style="margin-top:5mm">
+        <h3>36 ist die Null</h3>
+        <p>Wer genau auf seinem Handicap spielt, kommt auf 36 Punkte — egal auf
+          welchem Platz. Darüber ist besser, darunter schlechter.</p>
+      </div>
+
+      <div class="box">
+        <h3>Schon während der Runde</h3>
+        <p>Die Karte lässt sich Loch für Loch eintippen und als Entwurf
+          speichern. Am Schluss nur noch Beleg hochladen und abgeben — dann
+          steht niemand nach der Runde am Handy und rechnet.</p>
+      </div>
+
+      <div class="box">
+        <h3>Wenn etwas schiefgeht</h3>
+        <p><strong>Loch nicht fertig:</strong> null Punkte für das Loch.<br>
+          <strong>Runde abgebrochen:</strong> alle Restlöcher null, die Runde ist
+          trotzdem verbraucht.<br>
+          <strong>Kein Mitspieler:</strong> null Punkte für die Woche — zwei
+          Streichresultate hast du.</p>
+      </div>
+    </div>
+  </div>
+
+  <p style="margin-top:7mm;font-size:9.4pt;color:#6c7a72">
+    Alles Weitere steht in der App unter <em>Liga → Regeln</em>; dort stehen
+    immer die Werte, die gerade gelten.</p>
+
+  <div class="foot"><span>wintigolf-league.vercel.app</span><span>15</span></div>
+</section>
+
+</body>
+</html>

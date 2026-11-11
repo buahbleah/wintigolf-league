@@ -7,6 +7,14 @@ bewegt. Danach Playoffs im Matchplay.
 Die Spielregeln stehen in **[SPEC.md](SPEC.md)** — das ist die Abmachung, aus
 der auch die Regelseite der App gespeist wird.
 
+Was die Spieler davon wissen müssen, steht im **Handbuch**:
+[docs/Wintigolf-League-Handbuch.pdf](docs/Wintigolf-League-Handbuch.pdf), fünfzehn
+Seiten zum Mitschicken beim Einladen, letzte Seite als Spickzettel für den
+Simulator. Gesetzt wird es in `docs/handbuch.html`, damit eine falsche Zahl eine
+Zeile bleibt und kein neues Dokument; gedruckt mit
+`node scripts/make-handbuch.mjs`. Ändert sich eine Regel, ändert sie sich an
+beiden Orten.
+
 ## Loslegen
 
 ```bash
@@ -25,6 +33,7 @@ besten in einem schmalen Fenster anschauen.
 | `node scripts/seed-demo.mjs` | Testsaison mit zwei Konten anlegen (nur Entwicklung) |
 | `node scripts/seed-playoffs.mjs --force` | Fertige Grundsaison mit vier Spielern, um Playoffs zu testen |
 | `node scripts/make-icons.mjs` | App-Icons neu erzeugen |
+| `node scripts/make-handbuch.mjs` | Handbuch aus `docs/handbuch.html` als PDF drucken |
 | `npm run db:test` | Getrennte Testdatenbank anlegen und Schema einspielen |
 | `node scripts/seed-test.mjs` | Testdatenbank mit drei Konten und einer Saison füllen |
 | `npm run dev:test` | Dev-Server auf Port 5181 gegen die Testdatenbank |
