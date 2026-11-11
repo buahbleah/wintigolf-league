@@ -107,6 +107,22 @@ export default handler(['GET', 'PATCH'], async (req: VercelRequest, res: VercelR
           WHERE season_id = ${season.id} AND user_id = ${userId}
         `
       } else {
+        /**
+         * In der Eichphase wird auf dem Startwert gespielt. Eine Korrektur des
+         * Admins muss darum beide Werte bewegen, sonst stünde sie zwar in der
+         * Tabelle, gespielt würde aber weiter auf dem alten Startwert.
+         */
+        const calibrationWeeks = settingsOf(season).calibrationWeeks
+        const week = (await sql`
+          SELECT coalesce(max(number), 1) AS n FROM weeks
+          WHERE season_id = ${season.id} AND kind = 'season' AND starts_at <= now()
+        `) as any[]
+        if (Number(week[0].n) <= calibrationWeeks) {
+          await sql`
+            UPDATE season_players SET starting_handicap = ${indoor}
+            WHERE season_id = ${season.id} AND user_id = ${userId}
+          `
+        }
         await sql`
           UPDATE season_players SET indoor_handicap = ${indoor}
           WHERE season_id = ${season.id} AND user_id = ${userId}

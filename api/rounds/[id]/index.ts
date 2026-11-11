@@ -32,6 +32,28 @@ export default handler(['GET', 'PATCH'], async (req: VercelRequest, res: VercelR
     throw new HttpError(409, 'Diese Karte ist schon abgegeben.')
   }
 
+  /**
+   * Eingetragen und abgegeben wird innerhalb des Wochenfensters.
+   *
+   * Dass die Woche läuft, wird beim Anfangen der Karte geprüft — aber ein
+   * Entwurf überlebt den Einreichetermin, und ohne diese zweite Prüfung liesse
+   * sich eine am Sonntag um 23:55 angefangene Karte am Mittwoch eintragen,
+   * wenn alle anderen Ergebnisse längst auf dem Tisch liegen. Eine abgelehnte
+   * Karte fällt auf Entwurf zurück und fällt damit unter dieselbe Regel.
+   *
+   * Der Admin bleibt aussen vor: er trägt nach, korrigiert und gibt im
+   * Einzelfall frei — genau wie beim Anfangen einer Karte.
+   */
+  if (!isAdmin) {
+    const now = Date.now()
+    if (now < new Date(loaded.row.week_starts_at).getTime()) {
+      throw new HttpError(400, 'Diese Woche hat noch nicht angefangen.')
+    }
+    if (now > new Date(loaded.row.week_ends_at).getTime() || loaded.row.week_status === 'closed') {
+      throw new HttpError(400, 'Der Einreichetermin dieser Woche ist vorbei — frag den Admin.')
+    }
+  }
+
   const input = body(req)
 
   /* ------------------------------------------------------------- Löcher */

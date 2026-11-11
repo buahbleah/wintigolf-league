@@ -5,15 +5,19 @@
  *   node scripts/seed-demo.mjs            — nur wenn keine Saison existiert
  *   node scripts/seed-demo.mjs --force    — löscht die vorhandene Saison
  *
+ * Läuft nur gegen die Testdatenbank (`.env.test`, `npm run db:test`) und bricht
+ * ab, wenn die Adresse woanders hinzeigt — es löscht alle Saisons.
+ *
  * Nur für die Entwicklung. Die beiden Konten heissen test-a@example.com und
  * test-b@example.com, Passwort "testlauf-2026"; echte Mails gehen an sie nie
  * raus, weil der Versand lokal abgeschaltet ist.
  */
 import { randomBytes, scryptSync } from 'node:crypto'
 import { neon } from '@neondatabase/serverless'
-import dotenv from 'dotenv'
-dotenv.config({ path: '.env.local' })
-const sql = neon(process.env.DATABASE_URL)
+import { testDatabaseUrl } from './testDb.mjs'
+
+// Nur gegen die Testdatenbank — dieses Skript löscht alle Saisons.
+const sql = neon(testDatabaseUrl())
 
 function hash(password) {
   const salt = randomBytes(16)

@@ -114,7 +114,7 @@ export function Regeln({ data }: { data: LeagueData }) {
         />
         <Rule
           label="Eichphase"
-          value={`Woche 1 bis ${settings.calibrationWeeks} auf dem Startwert, Anpassung läuft ${settings.calibrationFactor}-fach`}
+          value={`Woche 1 bis ${settings.calibrationWeeks} auf dem Startwert, Senkung läuft ${settings.calibrationFactor}-fach`}
         />
         <Rule label="Allowance" value={`${settings.allowancePct} % des Course Handicap`} />
         {settings.engine === 'whs' ? (
@@ -140,7 +140,12 @@ export function Regeln({ data }: { data: LeagueData }) {
             />
           </>
         )}
-        <Rule label="Grösste Bewegung" value={`±${settings.maxMovePerRound} pro Runde`} />
+        <Rule
+          label="Grösste Bewegung"
+          value={`±${settings.maxMovePerRound} pro Runde, in der Eichphase bis −${(
+            settings.maxMovePerRound * settings.calibrationFactor
+          ).toFixed(1)}`}
+        />
         <Rule
           label="Soft Cap"
           value={`höchstens ${settings.softCap} über dem tiefsten gemessenen Handicap`}

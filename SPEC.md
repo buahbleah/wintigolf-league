@@ -151,6 +151,11 @@ tiefsten Differentials nach der WHS-Tabelle für kurze Historien:
 Schutzschrauben:
 
 - maximal **±2.0** Bewegung pro Runde
+- **In der Eichphase (Woche 1 bis 3) darf das Handicap doppelt so schnell
+  sinken — bis −4.0 —, aber nicht schneller steigen.** Wer am Simulator besser
+  ist als geschätzt, ist so nach drei Wochen dort, wo er wirklich spielt; eine
+  einzige Katastrophenrunde in Woche 1 bläht dagegen kein Handicap auf. Der
+  Faktor steht im Admin-Menü.
 - **Soft Cap**: das Handicap steigt nie mehr als **3.0** über den Tiefstwert
   der Saison
 - **Exceptional Score Reduction**: ein Differential 7.0 bis 9.9 besser als das

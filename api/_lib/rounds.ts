@@ -52,6 +52,7 @@ export async function loadRound(roundId: string) {
   const rows = (await sql`
     SELECT r.*, u.name AS player_name, u.avatar_url, m.name AS marker_name,
            c.name AS course_name, c.tee, w.number AS week_number,
+           w.starts_at AS week_starts_at, w.ends_at AS week_ends_at, w.status AS week_status,
            (SELECT id FROM screenshots s WHERE s.round_id = r.id ORDER BY created_at DESC LIMIT 1)
              AS screenshot_id
     FROM rounds r

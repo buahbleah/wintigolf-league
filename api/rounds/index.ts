@@ -5,6 +5,7 @@ import { requireUser } from '../_lib/auth.js'
 import { currentSeason, requireMember, settingsOf } from '../_lib/season.js'
 import { courseCard, loadRound, roundPayload } from '../_lib/rounds.js'
 import { playingHandicap } from '../../src/core/scoring.js'
+import { indexToPlay } from '../../src/core/handicapEngine.js'
 
 /**
  * GET  /api/rounds?weekId=…  — alle Karten einer Woche.
@@ -100,8 +101,23 @@ async function start(req: VercelRequest, res: VercelResponse) {
     SELECT indoor_handicap, starting_handicap FROM season_players
     WHERE season_id = ${season.id} AND user_id = ${user.id}
   `) as any[]
+  const starting = player[0]?.starting_handicap ?? null
+  const current = player[0]?.indoor_handicap ?? null
+
+  /**
+   * Auf welches Handicap gespielt wird, entscheidet der Motor und nicht der
+   * Stand in der Datenbank: in der Eichphase gilt der Startwert, auch wenn der
+   * gemessene Wert sich längst bewegt hat.
+   */
   const index =
-    player[0]?.indoor_handicap ?? player[0]?.starting_handicap ?? null
+    starting === null
+      ? current
+      : indexToPlay(
+          Number(starting),
+          current === null ? null : Number(current),
+          week.number,
+          settings,
+        )
   if (index === null) {
     throw new HttpError(
       400,

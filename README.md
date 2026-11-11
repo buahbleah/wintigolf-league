@@ -30,8 +30,8 @@ besten in einem schmalen Fenster anschauen.
 | `npm run dev` | Dev-Server, inklusive der API aus `api/` |
 | `npm run build` | Produktionsbuild nach `dist/` |
 | `npm run db:apply` | Schema aus `db/schema.sql` einspielen (idempotent) |
-| `node scripts/seed-demo.mjs` | Testsaison mit zwei Konten anlegen (nur Entwicklung) |
-| `node scripts/seed-playoffs.mjs --force` | Fertige Grundsaison mit vier Spielern, um Playoffs zu testen |
+| `node scripts/seed-demo.mjs` | Testsaison mit zwei Konten anlegen (nur Testdatenbank) |
+| `node scripts/seed-playoffs.mjs --force` | Fertige Grundsaison mit vier Spielern, um Playoffs zu testen (nur Testdatenbank) |
 | `node scripts/make-icons.mjs` | App-Icons neu erzeugen |
 | `node scripts/make-handbuch.mjs` | Handbuch aus `docs/handbuch.html` als PDF drucken |
 | `npm run db:test` | Getrennte Testdatenbank anlegen und Schema einspielen |

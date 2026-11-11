@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { conguDelta, indexForWeek, indexFromDifferentials, replaySeason } from './handicapEngine'
+import {
+  conguDelta,
+  indexForWeek,
+  indexFromDifferentials,
+  indexToPlay,
+  replaySeason,
+} from './handicapEngine'
 import { DEFAULT_SETTINGS, type LeagueSettings } from './settings'
 
 const whs: LeagueSettings = { ...DEFAULT_SETTINGS, engine: 'whs' }
@@ -72,10 +78,43 @@ describe('Eine Saison durchrechnen, WHS', () => {
       ]),
       whs,
     )
-    // Gemessen wären 20 − 2 = 18.0, das sind 5.7 mehr: in der Eichphase gilt
-    // die doppelte Spanne, also 4.0.
-    expect(steps[2].after).toBe(16.3)
-    expect(steps[2].reason).toContain('gedeckelt')
+    // Gemessen wären 20 − 2 = 18.0, das sind 5.7 mehr. Nach oben gilt auch in
+    // der Eichphase die einfache Spanne von 2.0 — eine schlechte Runde soll ein
+    // Handicap nicht aufblähen.
+    expect(steps[2].after).toBe(14.3)
+    expect(steps[2].reason).toContain('auf +2.0 gedeckelt')
+  })
+
+  /**
+   * Die Eichphase ist nur nach unten schneller: wer besser ist als geschätzt,
+   * kommt in drei Wochen dorthin, wo er wirklich spielt. Nach oben bleibt es
+   * bei der normalen Spanne.
+   */
+  it('lässt das Handicap in der Eichphase doppelt so schnell sinken', () => {
+    const steps = replaySeason(
+      20,
+      rounds([
+        { week: 1, points: 40, diff: 8 },
+        { week: 2, points: 40, diff: 8 },
+        { week: 3, points: 40, diff: 8 },
+      ]),
+      whs,
+    )
+    expect(steps[2].before - steps[2].after).toBeCloseTo(4, 5)
+    expect(steps[2].reason).toContain('auf −4.0 gedeckelt')
+  })
+
+  it('deckelt nach der Eichphase in beide Richtungen gleich', () => {
+    const rise = replaySeason(
+      12.3,
+      rounds([
+        { week: 4, points: 30, diff: 20 },
+        { week: 5, points: 30, diff: 21 },
+        { week: 6, points: 28, diff: 22 },
+      ]),
+      whs,
+    )
+    expect(rise[2].after - rise[2].before).toBeLessThanOrEqual(2)
   })
 
   it('zieht bei einer aussergewöhnlichen Runde zusätzlich ab', () => {
@@ -131,9 +170,10 @@ describe('Eine Saison durchrechnen, WHS', () => {
       whs,
     )
     // Es klettert jede Runde weiter nach oben, statt vom Soft Cap bei einem
-    // falschen Startwert festgehalten zu werden.
-    expect(steps[steps.length - 1].after).toBe(18)
-    expect(steps.map((s) => s.after)).toEqual([8, 8, 12, 14, 16, 18])
+    // falschen Startwert festgehalten zu werden — in Zweierschritten, denn
+    // nach oben gilt die normale Spanne auch in der Eichphase.
+    expect(steps[steps.length - 1].after).toBe(16)
+    expect(steps.map((s) => s.after)).toEqual([8, 8, 10, 12, 14, 16])
 
     // Und nach ein paar Runden mehr steht es dort, wo gespielt wird.
     const longer = replaySeason(
@@ -221,5 +261,38 @@ describe('Welches Handicap in welcher Woche gilt', () => {
   it('spielt danach auf dem gemessenen Wert', () => {
     expect(indexForWeek(12.3, steps, 4, whs)).toBe(steps[2].after)
     expect(indexForWeek(12.3, steps, 5, whs)).toBe(steps[3].after)
+  })
+
+  /**
+   * Das ist der Weg, den der Server nimmt, wenn eine Karte angelegt wird: er
+   * hat den Startwert und den aktuellen Stand, nicht den ganzen Verlauf. Die
+   * Regel muss dieselbe sein — sonst wird in der Eichphase auf einem Wert
+   * gespielt, der sich schon bewegt hat.
+   */
+  it('nimmt in der Eichphase den Startwert, auch wenn der aktuelle schon gewandert ist', () => {
+    expect(indexToPlay(12, 16, 1, whs)).toBe(12)
+    expect(indexToPlay(12, 16, 3, whs)).toBe(12)
+    expect(indexToPlay(12, 16, 3, congu)).toBe(12)
+  })
+
+  it('nimmt ab Woche 4 den aktuellen Wert', () => {
+    expect(indexToPlay(12, 16, 4, whs)).toBe(16)
+    expect(indexToPlay(12, 9.4, 10, whs)).toBe(9.4)
+  })
+
+  it('fällt ohne aktuellen Wert auf den Startwert zurück', () => {
+    expect(indexToPlay(12, null, 7, whs)).toBe(12)
+  })
+
+  it('behandelt Playoff-Wochen wie die Zeit nach der Eichphase', () => {
+    expect(indexToPlay(12, 16, 11, whs)).toBe(16)
+  })
+
+  it('deckt sich mit der Regel über den ganzen Verlauf', () => {
+    for (const week of [1, 2, 3, 4, 5]) {
+      const before = steps.filter((s) => s.weekNumber < week)
+      const current = before.length ? before[before.length - 1].after : null
+      expect(indexForWeek(12.3, steps, week, whs)).toBe(indexToPlay(12.3, current, week, whs))
+    }
   })
 })

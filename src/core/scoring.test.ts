@@ -85,6 +85,18 @@ describe('Punkte', () => {
     expect(stablefordPoints(6, 4, 2)).toBe(2)
   })
 
+  /**
+   * Die Leiter hört bei 6 auf. Erreichbar ist das nur mit Vorgabeschlägen:
+   * ein Hole-in-One auf einem Par 4, auf dem zwei Schläge gegeben werden,
+   * läge rechnerisch bei sieben.
+   */
+  it('deckelt bei sechs Punkten', () => {
+    expect(stablefordPoints(1, 4, 2)).toBe(6) // Hole-in-One, zwei Schläge Vorgabe
+    expect(stablefordPoints(2, 5, 2)).toBe(6) // Albatros, zwei Schläge Vorgabe
+    expect(stablefordPoints(1, 5, 2)).toBe(6) // und alles darüber
+    expect(stablefordPoints(2, 5, 0)).toBe(5) // Albatros ohne Vorgabe bleibt bei 5
+  })
+
   it('gibt für ein Loch ohne Ergebnis null Punkte', () => {
     expect(stablefordPoints(null, 4, 1)).toBe(0)
   })

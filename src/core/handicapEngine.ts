@@ -109,10 +109,19 @@ export function replaySeason(
     const before = current
     differentials.push(round.differential)
 
-    // In der Eichphase darf sich das Handicap schneller bewegen: ein zu tief
-    // geratener Startwert soll nicht die halbe Saison nachwirken.
+    /**
+     * In der Eichphase darf das Handicap schneller *sinken*, aber nicht
+     * schneller steigen.
+     *
+     * Wer am Simulator besser ist als geschätzt, soll nicht die halbe Saison
+     * auf einem zu hohen Wert spielen — nach unten greift darum der Faktor.
+     * Nach oben nicht: eine einzige Katastrophenrunde in Woche 1 würde sonst
+     * ein Handicap aufblähen, das dann wochenlang zu viele Schläge gibt. Ein
+     * zu tief geratener Startwert wandert eben in Zweierschritten nach oben.
+     */
     const inCalibration = round.weekNumber <= settings.calibrationWeeks
-    const maxMove = settings.maxMovePerRound * (inCalibration ? settings.calibrationFactor : 1)
+    const maxRise = settings.maxMovePerRound
+    const maxFall = settings.maxMovePerRound * (inCalibration ? settings.calibrationFactor : 1)
 
     let target: number
     let reason: string
@@ -161,12 +170,12 @@ export function replaySeason(
 
     // Und nie mehr als die erlaubte Bewegung in einer Runde.
     let next = capped
-    if (next - before > maxMove) {
-      next = before + maxMove
-      reason += ` · auf +${maxMove.toFixed(1)} gedeckelt`
-    } else if (before - next > maxMove) {
-      next = before - maxMove
-      reason += ` · auf −${maxMove.toFixed(1)} gedeckelt`
+    if (next - before > maxRise) {
+      next = before + maxRise
+      reason += ` · auf +${maxRise.toFixed(1)} gedeckelt`
+    } else if (before - next > maxFall) {
+      next = before - maxFall
+      reason += ` · auf −${maxFall.toFixed(1)} gedeckelt`
     }
 
     next = round1(Math.min(settings.maxIndex, Math.max(settings.minIndex, next)))
@@ -202,14 +211,29 @@ export function conguDelta(points: number, settings: LeagueSettings): number {
  * In der Eichphase ist das der Startwert — erst danach zählt das Gemessene.
  * Deshalb kann eine Runde aus Woche 2 das Handicap für Woche 4 beeinflussen,
  * ohne dass sich an Woche 2 selbst etwas ändert.
+ *
+ * Das ist die eine Stelle, an der diese Regel steht. Wer eine Karte anlegt,
+ * fragt hier — nicht beim aktuellen Wert in der Datenbank, denn der ist in der
+ * Eichphase bereits weitergewandert.
  */
+export function indexToPlay(
+  startingIndex: number,
+  currentIndex: number | null,
+  weekNumber: number,
+  settings: LeagueSettings,
+): number {
+  if (weekNumber <= settings.calibrationWeeks) return startingIndex
+  return currentIndex ?? startingIndex
+}
+
+/** Dieselbe Regel, angewendet auf einen durchgerechneten Verlauf. */
 export function indexForWeek(
   startingIndex: number,
   steps: HandicapStep[],
   weekNumber: number,
   settings: LeagueSettings,
 ): number {
-  if (weekNumber <= settings.calibrationWeeks) return startingIndex
   const before = steps.filter((s) => s.weekNumber < weekNumber)
-  return before.length ? before[before.length - 1].after : startingIndex
+  const current = before.length ? before[before.length - 1].after : null
+  return indexToPlay(startingIndex, current, weekNumber, settings)
 }

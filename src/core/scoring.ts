@@ -61,6 +61,14 @@ export function strokesOnHole(playing: number, strokeIndex: number, holeCount = 
 }
 
 /**
+ * Die Obergrenze der Punkteleiter: Doppelbogey 0 · Bogey 1 · Par 2 · Birdie 3 ·
+ * Eagle 4 · Albatros 5 · darüber 6. Erreicht wird sie nur mit Vorgabeschlägen
+ * auf einem Loch — ein Hole-in-One auf einem Par 4, auf dem zwei Schläge
+ * gegeben werden, läge rechnerisch bei sieben.
+ */
+const MAX_POINTS = 6
+
+/**
  * Stableford-Punkte für ein Loch.
  *
  * Kein Ergebnis — nicht eingetragen oder abgebrochen — gibt null Punkte. Das
@@ -73,7 +81,7 @@ export function stablefordPoints(
 ): number {
   if (grossStrokes === null || !Number.isFinite(grossStrokes)) return 0
   const net = grossStrokes - strokesReceived
-  return Math.max(0, par - net + 2)
+  return Math.max(0, Math.min(MAX_POINTS, par - net + 2))
 }
 
 /**
