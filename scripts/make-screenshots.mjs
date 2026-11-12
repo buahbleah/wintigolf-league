@@ -301,6 +301,25 @@ function rahmenSetzen(route) {
   })()`
 }
 
+/**
+ * Wartet, bis im Rahmen alles steht.
+ *
+ * Eine feste Wartezeit war hier der Fehler: lief sie ab, bevor die App fertig
+ * war, setzte der nächste Anlauf den Rahmen neu — und verwarf damit genau das
+ * Laden, auf das zu warten sich gelohnt hätte.
+ */
+async function warteAufRahmen(cdp, szene, höchstens = 15000) {
+  const bis = Date.now() + höchstens
+  while (Date.now() < bis) {
+    if (await prüfeSzene(cdp, szene)) {
+      await schlaf(400) // Diagramme zu Ende zeichnen lassen
+      return true
+    }
+    await schlaf(500)
+  }
+  return false
+}
+
 /** Scrollt den Container, der sich wirklich scrollen lässt. */
 function scrollBefehl(wohin, szene = {}) {
   return `(() => {
@@ -416,7 +435,7 @@ try {
       await cdp.ruf('Page.navigate', { url: BASIS })
       await schlaf(900)
       await auswerten(cdp, rahmenSetzen(szene.route))
-      await schlaf(2500)
+      await warteAufRahmen(cdp, szene)
     } else if (neuLadenNötig) {
       await cdp.ruf('Page.navigate', { url: `${BASIS}/#${szene.route}` })
     }
@@ -426,8 +445,7 @@ try {
       if (szene.rahmen) {
         /* Im Rahmen hilft nur, ihn noch einmal zu setzen. */
         await auswerten(cdp, rahmenSetzen(szene.route))
-        await schlaf(2500)
-        steht = await prüfeSzene(cdp, szene)
+        steht = await warteAufRahmen(cdp, szene)
         continue
       }
       if (versuch === 1) {
