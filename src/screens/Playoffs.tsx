@@ -26,7 +26,6 @@ interface Match {
   away: MatchSideView | null
   courseId: string | null
   courseName: string | null
-  pickerId: string | null
   winnerId: string | null
   result: string | null
   decidedBy: string | null
@@ -230,7 +229,6 @@ function MatchCard({
   onDecide: (payload: unknown) => void
 }) {
   const involved = match.home?.id === meId || match.away?.id === meId
-  const iPick = match.pickerId === meId
   const open = !match.winnerId
 
   return (
@@ -252,9 +250,10 @@ function MatchCard({
           <span className="muted small">wartet auf die Runde davor</span>
         )}
 
-        {open && iPick && !match.courseId && (
+        {/* Im Playoff trägt der Admin den Kurs ein — SPEC 8. */}
+        {open && isAdmin && !match.courseId && match.home && match.away && (
           <button className="btn btn--quiet" onClick={() => navigate(`/kurs/match/${match.id}`)}>
-            Kurs wählen
+            Kurs eintragen
           </button>
         )}
 

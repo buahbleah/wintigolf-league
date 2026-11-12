@@ -2,7 +2,13 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { sql } from '../_lib/db.js'
 import { body, handler, HttpError, json, requireString } from '../_lib/http.js'
 import { currentUser, requireAdmin } from '../_lib/auth.js'
-import { cleanSettings, currentSeason, settingsOf, uniqueJoinCode } from '../_lib/season.js'
+import {
+  adminSeason,
+  cleanSettings,
+  currentSeason,
+  settingsOf,
+  uniqueJoinCode,
+} from '../_lib/season.js'
 import { buildWeeks, weekdayOf } from '../../src/core/dates.js'
 import { withDefaults } from '../../src/core/settings.js'
 
@@ -17,7 +23,13 @@ export default handler(['GET', 'POST'], async (req: VercelRequest, res: VercelRe
 
 async function show(req: VercelRequest, res: VercelResponse) {
   const user = await currentUser(req)
-  const season = await currentSeason()
+  /**
+   * Für die Spieler ist eine abgeschlossene Saison vorbei — die Liga-Ansicht
+   * ist leer, bis die nächste anfängt. Der Admin sieht sie weiter, sonst käme
+   * er nach dem Abschliessen nicht mehr an seine eigene Verwaltung: weder zum
+   * Archivieren noch, um die Saison noch einmal zu öffnen.
+   */
+  const season = user?.role === 'admin' ? await adminSeason() : await currentSeason()
   if (!season) {
     json(res, 200, { season: null })
     return

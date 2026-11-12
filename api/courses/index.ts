@@ -66,8 +66,8 @@ async function create(req: VercelRequest, res: VercelResponse) {
 
   /**
    * In der Grundsaison hängt der Kurs an der Woche, im Playoff am Match: dort
-   * wählt der höher gesetzte Spieler, und zwei Paarungen derselben Runde können
-   * auf verschiedenen Plätzen spielen.
+   * trägt ihn der Admin ein, und zwei Paarungen derselben Runde können auf
+   * verschiedenen Plätzen spielen.
    */
   const matchId = input.matchId ? requireString(input.matchId, 'Das Match', 40) : null
   let match: any = null
@@ -93,16 +93,11 @@ async function create(req: VercelRequest, res: VercelResponse) {
   const isAdmin = user.role === 'admin'
 
   if (match) {
-    const picker =
-      match.home_seed !== null && match.away_seed !== null && match.away_seed < match.home_seed
-        ? match.away_id
-        : match.home_id
-    if (!isAdmin && user.id !== picker) {
-      throw new HttpError(403, 'Den Kurs wählt der höher gesetzte Spieler.')
-    }
-    if (match.course_id && !isAdmin) {
-      throw new HttpError(409, 'Für dieses Match steht der Kurs schon fest.')
-    }
+    /* Im Playoff trägt der Admin den Kurs ein, nicht die Spieler. Ab dem
+       Halbfinal steht erst kurz vorher fest, wer überhaupt antritt, und beide
+       Paarungen einer Runde sollen auf demselben Platz spielen — beides kann
+       nur jemand entscheiden, der das ganze Bracket vor sich hat. */
+    if (!isAdmin) throw new HttpError(403, 'Den Kurs im Playoff trägt der Admin ein.')
   } else if (!isAdmin) {
     if (week.picker_id !== user.id) throw new HttpError(403, 'Diese Woche gehört jemand anderem.')
     const deadline = new Date(

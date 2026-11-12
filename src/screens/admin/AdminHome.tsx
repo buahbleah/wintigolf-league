@@ -132,16 +132,36 @@ export function AdminHome({ data, onChange }: { data: LeagueData; onChange: () =
                 <p className="muted small">
                   {season.status === 'finished'
                     ? 'Abgeschlossen. Archivieren macht den Weg frei für die nächste Saison — die Indoor-Handicaps werden dabei übernommen.'
-                    : 'Die Playoffs laufen. Sobald der Final entschieden ist, schliesst sich die Saison von selbst.'}
+                    : 'Die Playoffs laufen. Wenn der Final entschieden ist und alles stimmt, schliesst du die Saison hier ab — bis dahin lässt sich jedes Resultat noch korrigieren.'}
                 </p>
-                {season.status === 'finished' && (
+                {season.status === 'playoffs' && (
                   <button
                     className="btn btn--primary"
-                    disabled={busy === 'archive'}
-                    onClick={() => act({ status: 'archived' }, 'archive')}
+                    disabled={busy === 'finish'}
+                    onClick={() => act({ status: 'finished' }, 'finish')}
                   >
-                    Archivieren
+                    Saison abschliessen
                   </button>
+                )}
+                {season.status === 'finished' && (
+                  <>
+                    <button
+                      className="btn btn--primary"
+                      disabled={busy === 'archive'}
+                      onClick={() => act({ status: 'archived' }, 'archive')}
+                    >
+                      Archivieren
+                    </button>
+                    {/* Zu früh zugemacht: zurück in die Playoffs, dann sehen
+                        und ändern auch die Spieler wieder etwas. */}
+                    <button
+                      className="btn btn--ghost"
+                      disabled={busy === 'reopen'}
+                      onClick={() => act({ status: 'playoffs' }, 'reopen')}
+                    >
+                      Doch noch einmal öffnen
+                    </button>
+                  </>
                 )}
               </>
             )}

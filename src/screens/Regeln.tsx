@@ -177,7 +177,7 @@ export function Regeln({ data }: { data: LeagueData }) {
         />
         <Rule label="Modus" value="Matchplay über achtzehn Löcher, eine Woche pro Runde" />
         <Rule label="Vorgabe" value="voller Handicap-Unterschied nach Stroke-Index" />
-        <Rule label="Kurswahl" value="der höher gesetzte Spieler" />
+        <Rule label="Kurswahl" value="trägt der Admin ein" />
         <Rule label="Gleichstand nach 18" value="Stechen ab Loch 1" />
         <Rule
           label="Spiel um Platz 3"

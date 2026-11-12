@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { sql } from '../_lib/db.js'
 import { body, handler, HttpError, json, param } from '../_lib/http.js'
 import { requireUser } from '../_lib/auth.js'
-import { currentSeason, seasonById } from '../_lib/season.js'
+import { seasonById } from '../_lib/season.js'
 import { advanceBracket, bracketState } from '../_lib/playoffs.js'
 import { notify } from '../_lib/notify.js'
 import { SUDDEN_DEATH_LABEL } from '../../src/core/matchplay.js'
@@ -21,20 +21,28 @@ import { SUDDEN_DEATH_LABEL } from '../../src/core/matchplay.js'
  */
 export default handler(['PATCH'], async (req: VercelRequest, res: VercelResponse) => {
   const user = await requireUser(req)
-  const season = await currentSeason()
-  if (!season) throw new HttpError(400, 'Es läuft keine Saison.')
   const matchId = param(req, 'id')
 
+  /**
+   * Die Saison kommt aus dem Match, nicht aus «welche läuft gerade». Sonst
+   * wäre ein Match in dem Moment unerreichbar, in dem seine Saison
+   * abgeschlossen wird — und das ist genau der Moment, in dem der Admin noch
+   * einmal hinschaut.
+   */
   const matches = (await sql`
-    SELECT id, home_id, away_id, home_seed, away_seed, winner_id, round_name
-    FROM matches WHERE id = ${matchId} AND season_id = ${season.id}
+    SELECT id, season_id, home_id, away_id, home_seed, away_seed, winner_id, round_name
+    FROM matches WHERE id = ${matchId}
   `) as any[]
   if (!matches[0]) throw new HttpError(404, 'Dieses Match gibt es nicht.')
   const match = matches[0]
+  const season = await seasonById(match.season_id)
 
   const isPlayer = user.id === match.home_id || user.id === match.away_id
   const isAdmin = user.role === 'admin'
   if (!isPlayer && !isAdmin) throw new HttpError(403, 'Da spielst du nicht mit.')
+  if (!isAdmin && season.status !== 'playoffs') {
+    throw new HttpError(400, 'Diese Saison ist abgeschlossen — das ändert nur noch der Admin.')
+  }
 
   const input = body(req)
 

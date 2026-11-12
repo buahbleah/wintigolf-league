@@ -14,19 +14,19 @@ getrennten Testdatenbank `wintigolf_test` (aus `scripts/make-test-db.mjs` + `scr
 
 | | |
 | --- | --- |
-| Ausgeführte Testfälle | 26 (API 20 · Oberfläche 6) |
-| Bestanden | 18 |
+| Ausgeführte Testfälle | 43 (Grundsaison 19 · Playoffs 15 · Oberfläche 8 · Handicap-Motor 2) |
+| Bestanden | 35 |
 | Fehlgeschlagen | 8 |
 | Blockiert | 0 |
-| Bestätigte Fehler | 9 (davon 5 noch am selben Tag behoben, siehe 2b) |
+| Bestätigte Fehler | 12 (davon 8 behoben, siehe 2b und 2d) |
 | davon kritisch | 0 |
-| davon hoch | 3 |
-| davon mittel | 4 |
+| davon hoch | 4 |
+| davon mittel | 6 |
 | davon niedrig | 2 |
-| Vorhandene Testsuite | 120 Unit-Tests grün, `tsc --noEmit` sauber |
-| Abdeckung dieses Durchgangs | Konten, Saison, Wochen, Kurse, Score-Eingabe, Bestätigung, Handicap-Motor, Tabelle, Oberfläche der Hauptwege |
+| Vorhandene Testsuite | 128 Unit-Tests grün, `tsc --noEmit` sauber |
+| Abdeckung dieses Durchgangs | Konten, Saison, Wochen, Kurse, Score-Eingabe, Bestätigung, Handicap-Motor, Tabelle, Playoffs von der Setzliste bis zum Champion, Oberfläche der Hauptwege |
 
-Nicht geprüft (siehe Abschnitt 5): Playoffs end-to-end, Terminplaner, Clubhaus, Mails,
+Nicht geprüft (siehe Abschnitt 5): Walkover, Top-4-Playoff, Terminplaner, Clubhaus, Mails,
 Badges, Scorecard-Foto-Auswertung, GolfCourseAPI-Abfrage, PWA/Offline, Passwort-Reset,
 gleichzeitige Zugriffe von mehreren Geräten.
 
@@ -45,6 +45,9 @@ gleichzeitige Zugriffe von mehreren Geräten.
 | BUG-07 | Oberfläche | Zähler-Auswahl: weisser Text auf weissem Grund | Mittel | 100 % | Offen |
 | BUG-08 | Integrität | Zähler muss nicht mitgespielt haben | Mittel | 100 % | Offen |
 | BUG-09 | Oberfläche | Tabelle meldet „Noch keine Runde gespielt“, während sie lädt | Niedrig | 100 % | Offen |
+| BUG-10 | Playoffs | Setznummern fehlen ab dem Halbfinal — der Falsche wählt den Kurs | Hoch | 100 % | **Behoben** (12.11.) |
+| BUG-11 | Playoffs | Nach dem Final lässt sich kein Match mehr korrigieren | Mittel | 100 % | **Behoben** (12.11.) |
+| BUG-12 | Verwaltung | Abgeschlossene Saison verschwindet aus der Verwaltung — „Archivieren“ unerreichbar | Mittel | 100 % | **Behoben** (12.11.) |
 
 ---
 
@@ -104,11 +107,128 @@ Senkung läuft 2-fach“ und „Grösste Bewegung · ±2 pro Runde, in der Eichp
 
 **Offen geblieben:** BUG-06 bis BUG-09.
 
+---
+
+## 2c. Playoff-Durchgang vom 12. November
+
+Acht Spieler, fertige Grundsaison, Top-8-Bracket, eigene Datenbank (`wintigolf_qa`).
+Gespielt wurde über die API wie ein Spieler es täte: Kurs eintragen, Karte Loch für Loch,
+Foto, Zähler, Abgabe, Bestätigung durch den Gegner.
+
+**Was hält**
+
+- Das Bracket steht nach SPEC 8: **1–8, 4–5, 3–6, 2–7**, und die Sieger treffen in der
+  eigenen Hälfte zusammen. Mit den Siegern 1, 4, 6, 7 lauten die Halbfinals **1 gegen 4**
+  und **6 gegen 7** — die Nummern 1 und 2 können sich frühestens im Final treffen.
+- Das Matchplay-Resultat rechnet die App Loch für Loch aus beiden Karten: alle vier
+  Viertelfinals endeten 3&2, die Halbfinals 3&1 und „1 auf“.
+- Die Schläge folgen dem **vollen Handicap-Unterschied**: im Spiel um Platz 3 gewann bei
+  identischer Schlagzahl der Spieler mit Handicap 20 gegen den mit 10, und zwar 7&5.
+- Sieger kommen in den Final, Verlierer ins Spiel um Platz 3.
+- Gleichstand nach 18 Löchern gibt **keinen** Sieger, sondern wartet aufs Stechen. Das
+  Stechen trägt nur ein, wer mitspielt (ein Unbeteiligter bekommt 403), und danach stehen
+  Champion, Grundsaison-Sieger und der Saisonzustand `finished` richtig da.
+- Im Viertelfinal darf nur der höher gesetzte Spieler den Kurs eintragen.
+
+**Was nicht hält:** BUG-10 (Setznummern fehlen ab dem Halbfinal, dadurch wählt der falsche
+Spieler den Kurs) und BUG-11 (nach dem Final lässt sich kein Match mehr korrigieren).
+Beide noch am selben Tag behoben — Abschnitt 2d. Dabei haben sich zwei Regeln geändert:
+den Kurs im Playoff trägt seither der **Admin** ein, und der entschiedene Final schliesst
+die Saison nicht mehr von selbst. Die Stichpunkte oben beschreiben den Stand **vor** dieser
+Änderung.
+
+**Noch offen im Playoff:** das kampflose Weiterkommen (`walkover`) und ein Playoff mit Top 4.
+
 **Beobachtung B-1 (nicht nachgestellt):** `recomputeHandicap()` schreibt `indoor_handicap`
 bei jeder Bestätigung aus dem durchgerechneten Verlauf neu. Ein von Hand gesetztes Handicap
 des Admins (`engine = 'manual'`) geht in diese Rechnung nicht ein — es dürfte also bei der
 nächsten bestätigten Karte wieder überschrieben werden. Das widerspräche SPEC 6 („der Admin
 kann eingreifen, sichtbar markiert“) und wäre einen eigenen Testfall wert.
+
+---
+
+## 2d. Nachtrag vom 12. November: BUG-10 und BUG-11 behoben
+
+Beide Fehler sind repariert — und bei beiden hat der Auftraggeber die Regel dahinter
+geändert, statt nur die Umsetzung richtigzustellen. Das ist in SPEC 8 und 9 nachgeführt.
+
+### BUG-10 — den Kurs im Playoff trägt der Admin ein
+
+Statt die Setznummer bis zum Final durchzureichen, damit der höher gesetzte Spieler wählen
+kann, wählt im Playoff jetzt **niemand mehr aus dem Feld**: `POST /api/courses` mit `matchId`
+gibt jedem Spieler 403, der Admin trägt ein. Das passt zur Sache — ab dem Halbfinal steht
+erst kurz vorher fest, wer überhaupt antritt, und beide Paarungen einer Runde sollen auf
+demselben Platz spielen. In der Bracket-Ansicht steht der Knopf „Kurs eintragen“ seither
+beim Admin, `pickerId` ist aus der API verschwunden.
+
+Die eigentliche Ursache ist trotzdem behoben: `fillNextRounds()` schreibt die **Setznummer
+des Siegers** in die nächste Runde mit (und die des Verlierers ins Spiel um Platz 3). Sonst
+stünde ab dem Halbfinal weiterhin niemand mit einer Nummer da — in der Ansicht nicht, und
+beim kampflosen Weiterkommen nicht, das ohne Nummern immer den Heim-Platz bevorzugen würde.
+
+### BUG-11 — die Saison endet von Hand
+
+`advanceBracket()` setzt die Saison nicht mehr auf `finished`. Der entschiedene Final macht
+den Champion fest, mehr nicht; abgeschlossen wird die Saison vom Admin, wenn alles stimmt
+(Knopf „Saison abschliessen“ in der Verwaltung, daneben „Doch noch einmal öffnen“). Damit
+der Admin auch danach noch hinkommt:
+
+- `api/matches/[id].ts` löst die Saison über das Match auf (`season_id` steht in der Zeile)
+  statt über `currentSeason()`. Für Spieler gilt ab dem Abschluss 400.
+- `api/admin/players.ts` und `api/admin/recompute.ts` nehmen `adminSeason()` — wie
+  `currentSeason()`, aber `finished` zählt noch dazu.
+
+### Beleg
+
+`node scripts/qa/seed-playoffs8.mjs && node scripts/qa/qa4-playoffs.mjs`, danach
+`node scripts/qa/qa5-playoff-rest.mjs`, beides gegen `wintigolf_qa`:
+
+```
+PASS  TC-20   Den Kurs im Playoff trägt nur der Admin ein
+      Setznummer 4: 403 · Den Kurs im Playoff trägt der Admin ein. — Setznummer 5: 403
+PASS  TC-20b  Der Admin trägt den Playoff-Kurs ein: 201 · 201 · 201 · 201
+PASS  TC-23   Setznummern stehen auch im Halbfinal
+      Slot 1: home 1 / away 4 · Slot 2: home 6 / away 7
+PASS  TC-24   Auch im Halbfinal trägt nur der Admin den Kurs ein
+      Setznummer 6: 403 — Setznummer 7: 403
+PASS  TC-29   Champion Delta Test · Saison: playoffs   (schliesst sich nicht mehr selber)
+PASS  TC-31   Abschluss: Spieler 403 · Admin 200 · Saison: finished
+PASS  TC-30   Admin korrigiert nach dem Final: Status 200
+      Champion vorher: Delta Test, nachher: Foxtrot Test
+PASS  TC-32   Finalist in abgeschlossener Saison: Status 400
+      «Diese Saison ist abgeschlossen — das ändert nur noch der Admin.»
+```
+
+Dazu 128 Unit-Tests grün und `tsc --noEmit` sauber.
+
+Im ersten Lauf fiel TC-28 („Stechen nur durch Mitspieler“) noch um — wieder ein Fehler im
+Prüfstand, nicht in der App: als „Unbeteiligten“ hatte er den Admin genommen, der
+selbstverständlich eingreifen darf. `qa5-playoff-rest.mjs` prüft denselben Fall mit einem
+Spieler ohne Adminrechte und bekommt 403; in `qa4-playoffs.mjs` ist die Auswahl jetzt
+ebenso eingeschränkt.
+
+Danach ein zweiter vollständiger Durchgang im Szenario **favoriten** (Viertelfinal-Sieger
+1, 4, 3, 2) — genau die Stellung, in der BUG-10 aufgefallen war, weil im Halbfinal 2 die
+höher gesetzte 2 im Gast-Platz steht: **13 PASS / 0 FAIL**.
+
+```
+PASS  TC-23  Setznummern stehen auch im Halbfinal
+      Slot 1: home 1 / away 4 · Slot 2: home 3 / away 2
+PASS  TC-24  Setznummer 2: 403 — Setznummer 3: 403
+PASS  TC-28  Status 403 · Da spielst du nicht mit.
+PASS  TC-29  Champion Delta Test · Saison: playoffs
+PASS  TC-31  Spieler: 403 · Admin: 200 · Saison: finished
+```
+
+### Dabei gefunden: BUG-12
+
+Beim Nachsehen in der Oberfläche — ist der Knopf „Saison abschliessen“ da, tut er, was er
+soll? — fiel auf, dass die Verwaltung nach dem Abschliessen leer dasteht und „Saison
+anlegen“ anbietet. `api/seasons/index.ts` lieferte die Saison über `currentSeason()`, und
+das kennt `finished` nicht. Damit war auch der Knopf „Archivieren“ nie erreichbar, den es
+im Code seit jeher gibt — vorher ist es bloss niemandem aufgefallen, weil die Saison sich
+selber zumachte und man danach ohnehin nichts mehr vorhatte. Behoben: der Admin bekommt die
+abgeschlossene Saison weiterhin, die Spieler nicht. Siehe BUG-12.
 
 ---
 
@@ -386,6 +506,167 @@ bevor daraus ein Befund wird.
 
 ---
 
+### BUG-10: Ab dem Halbfinal wählt der falsche Spieler den Kurs
+
+**Schwere:** Hoch
+**Bereich:** Playoffs / Wettkampfintegrität
+**Umgebung:** Testserver auf der getrennten QA-Datenbank, acht Spieler, Top-8-Bracket,
+Setzliste Alpha (1) bis Hotel (8)
+
+**Vorbedingung:** Die Viertelfinals sind gespielt und bestätigt.
+
+**Schritte:**
+1. Playoffs starten (Top 8). Die Viertelfinals stehen auf 1–8, 4–5, 3–6, 2–7.
+2. Die Favoriten gewinnen: 1, 4, 3 und 2 kommen weiter.
+3. Halbfinal 2 lautet damit **Charlie (3) gegen Bravo (2)**.
+4. Charlie — die **tiefer** gesetzte Nummer 3 — trägt über `POST /api/courses` mit
+   `matchId` den Kurs ein.
+
+**Erwartet:** Status 403. SPEC 8: „Den Kurs wählt der **höher gesetzte** Spieler“ — das wäre
+die Nummer 2.
+**Tatsächlich:** Status 201, der Kurs steht. Die App weist die Nummer 3 selbst als Wähler aus
+(`pickerId`).
+
+**Reproduktionsrate:** 2 von 2 Durchgängen, in beiden Szenarien derselbe Zustand.
+
+**Beleg:** Testfälle TC-23 und TC-24 aus `scripts/qa/qa4-playoffs.mjs`.
+```
+FAIL  TC-23  Setznummern stehen auch im Halbfinal
+      tatsächlich: Slot 1: home null / away null · Slot 2: home null / away null
+FAIL  TC-24  Im Halbfinal wählt der höher gesetzte Spieler den Kurs (SPEC 8)
+      erwartet: Setznummer 3 darf nicht → 403 (wählen darf 2)
+      tatsächlich: Status 201 · Kurs wurde angelegt
+      App meldet als Wähler: Setznummer 3
+```
+
+**Ursache:** `startPlayoffs()` legt nur die **erste** Runde mit `home_seed`/`away_seed` an; die
+späteren Paarungen entstehen als leere Plätze. `fillNextRounds()` trägt dort anschliessend nur
+`home_id` und `away_id` nach, nicht die Setznummern. Beide Stellen, die über die Kurswahl
+entscheiden, fallen ohne Setznummer auf den Heim-Slot zurück:
+
+```ts
+// api/_lib/playoffs.ts, view()
+pickerId: row.home_seed !== null && row.away_seed !== null
+  ? (row.home_seed <= row.away_seed ? row.home_id : row.away_id)
+  : row.home_id,
+
+// api/courses/index.ts
+const picker = match.home_seed !== null && match.away_seed !== null && match.away_seed < match.home_seed
+  ? match.away_id : match.home_id
+```
+
+Im Heim-Slot steht der Sieger des früheren Viertelfinal-Slots — und das ist nicht der höher
+gesetzte Spieler. Im Halbfinal 2 trifft der Sieger aus 3–6 (Heim) auf den Sieger aus 2–7
+(Gast): setzt sich die 2 durch, wie erwartet, wählt trotzdem der andere. Dasselbe gilt im
+Final und nach jedem Upset im oberen Viertelfinal.
+
+**Tragweite:** Der Kursvorteil ist in dieser Liga das einzige Privileg der besseren Platzierung
+im Playoff. Es fällt nicht auf, weil die Bracket-Ansicht ab dem Halbfinal gar keine
+Setznummern mehr anzeigt — auch sie liest `seed`.
+
+**Vorschlag:** In `fillNextRounds()` die Setznummer des Siegers mitschreiben (sie steht im
+Viertelfinal-Match, aus dem er kommt). Dann greifen Kurswahl, Anzeige und jede spätere Regel
+wieder auf die echte Setzliste zu, und der Rückfall auf den Heim-Slot bleibt nur für den Fall,
+dass wirklich keine Nummer bekannt ist.
+
+**Status: behoben am 12.11.** Die Setznummer reist mit, und die Kurswahl ist zugleich aus
+dem Feld genommen worden — im Playoff trägt der Admin den Kurs ein. Einzelheiten und Beleg
+in Abschnitt 2d.
+
+---
+
+### BUG-11: Sobald der Final entschieden ist, lässt sich nichts mehr korrigieren
+
+**Schwere:** Mittel
+**Bereich:** Playoffs / Verwaltung
+
+**Vorbedingung:** Der Final ist entschieden, die Saison steht damit auf `finished`.
+
+**Schritte:**
+1. Final zu Ende spielen (oder im Stechen entscheiden).
+2. Als **Admin** `PATCH /api/matches/<final>` mit `{ "winnerId": "<der andere>" }` schicken.
+
+**Erwartet:** Status 200. SPEC 9 zählt ausdrücklich auf, dass der Admin Karten bestätigt und
+korrigiert und Matches entscheidet; SPEC 8 gibt ihm das Überschreiben eines Weiterkommens.
+**Tatsächlich:** Status 400, „Es läuft keine Saison.“
+
+**Reproduktionsrate:** 2 von 2.
+
+**Beleg:** Testfall TC-30 aus `scripts/qa/qa5-playoff-rest.mjs`.
+```
+FAIL  TC-30  Der Admin korrigiert ein Playoff-Resultat nach dem Final
+      tatsächlich: Status 400 · Es läuft keine Saison. · Saison: finished
+```
+
+**Ursache:** `advanceBracket()` setzt die Saison auf `finished`, sobald der Final einen Sieger
+hat. `api/matches/[id].ts` beginnt aber mit `currentSeason()`, und das sucht nur nach
+`draft`, `active` oder `playoffs`:
+
+```sql
+WHERE status IN ('draft','active','playoffs')
+```
+
+Der Final schliesst damit im selben Moment die Tür hinter sich zu, in dem er entschieden wird.
+
+**Tragweite:** Genau am empfindlichsten Punkt der Saison. Wird im Stechen der falsche Name
+eingetragen — in diesem Durchgang ist mir das selbst passiert —, steht der falsche Champion
+für immer fest. Betroffen ist alles, was an `currentSeason()` hängt, also auch
+`/api/admin/players`: nach dem Final sind auch Handicaps und Spielerzustände eingefroren.
+Die Kartenkorrektur (`/api/rounds/[id]`) arbeitet dagegen über `seasonById()` und bleibt
+möglich.
+
+**Vorschlag:** In `api/matches/[id].ts` die Saison über das Match auflösen (`season_id` steht
+in der Zeile) statt über `currentSeason()`, oder `currentSeason()` für Admin-Zugriffe um
+`finished` erweitern. Dasselbe Muster lohnt eine kurze Durchsicht überall dort, wo
+`currentSeason()` einen Schreibzugriff bewacht.
+
+**Status: behoben am 12.11.** Beides umgesetzt — und die Tür geht gar nicht mehr von selbst
+zu: der entschiedene Final beendet die Saison nicht, das macht der Admin von Hand.
+Einzelheiten und Beleg in Abschnitt 2d.
+
+---
+
+### BUG-12: Die abgeschlossene Saison verschwindet aus der Verwaltung
+
+**Schwere:** Mittel
+**Bereich:** Verwaltung / Saisonzustand
+**Umgebung:** Oberfläche auf `http://localhost:5183` (QA-Datenbank), angemeldet als Admin
+
+**Schritte:**
+1. Als Admin in die Verwaltung gehen, Saison im Zustand `playoffs`.
+2. „Saison abschliessen“ drücken.
+
+**Erwartet:** Die Saison steht als „abgeschlossen“ da, mit dem Knopf „Archivieren“ — so ist
+der Bildschirm auch geschrieben.
+**Tatsächlich:** Die Verwaltung bietet „Saison anlegen“ an. Die abgeschlossene Saison ist
+weg, und mit ihr jeder Weg zum Archivieren, zur Spielerliste und zu den Wochen.
+
+**Reproduktionsrate:** 100 %.
+
+**Ursache:** `api/seasons/index.ts` holt die Saison über `currentSeason()` — dieselbe
+Abfrage wie bei BUG-11, dieselbe Lücke:
+
+```sql
+WHERE status IN ('draft','active','playoffs')
+```
+
+Die Oberfläche hat für `finished` einen eigenen Zweig mit dem Archivieren-Knopf. Der konnte
+nie erscheinen, weil `data.season` in genau diesem Zustand `null` ist. Das galt schon
+vorher: der Final machte die Saison selber zu, und ab da war die Verwaltung leer.
+
+**Tragweite:** Archivieren ist der Übergang in die nächste Saison — dabei werden die
+Indoor-Handicaps übernommen. Ohne diesen Knopf müsste der Zustand von Hand in der Datenbank
+gesetzt werden.
+
+**Behoben am 12.11.:** `show()` nimmt für Admins `adminSeason()`, für alle anderen
+`currentSeason()`. Der Admin sieht die abgeschlossene Saison also weiter, die Spieler nicht
+— für sie ist die Liga vorbei, bis die nächste anfängt.
+
+**Nachgeprüft in der Oberfläche:** abschliessen → „abgeschlossen“ mit „Archivieren“ und
+„Doch noch einmal öffnen“ → öffnen → wieder „Playoffs“.
+
+---
+
 ## 4. Was geprüft wurde und hielt
 
 | ID | Testfall | Ergebnis |
@@ -408,16 +689,33 @@ bevor daraus ein Befund wird.
 | TC-16 | Unbekannte Adresse und falsches Passwort geben dieselbe Antwort | PASS |
 | TC-17 | Registrierung ohne gültigen Liga-Code → 400 | PASS |
 | TC-18 | Unsinnige IDs → sauberer Fehler | **FAIL — BUG-06** |
-| TC-19 | Eichphase: Woche 2 auf dem Startwert | **FAIL — BUG-02** |
-| TC-20 | Bewegung höchstens ±2.0 pro Runde | **FAIL — BUG-04** |
+| TC-H1 | Eichphase: Woche 2 auf dem Startwert | **FAIL — BUG-02** |
+| TC-H2 | Bewegung höchstens ±2.0 pro Runde | **FAIL — BUG-04** |
+| TC-19 | Playoffs starten: Bracket 1–8, 4–5, 3–6, 2–7 (Top 8) | PASS |
+| TC-20 | Kurs im Viertelfinal: beide Spieler bekommen 403 | PASS (nach dem Fix von BUG-10) |
+| TC-20b | Der Admin trägt den Playoff-Kurs ein (viermal 201) | PASS |
+| TC-21 | Matchplay-Resultat aus den Karten gerechnet (alle vier 3&2) | PASS |
+| TC-22 | Sieger treffen in der eigenen Bracket-Hälfte zusammen | PASS |
+| TC-23 | Setznummern stehen auch im Halbfinal | PASS (vorher FAIL — BUG-10) |
+| TC-24 | Kurs im Halbfinal: beide Spieler bekommen 403 | PASS (vorher FAIL — BUG-10) |
+| TC-25 | Sieger in den Final, Verlierer ins Spiel um Platz 3 | PASS |
+| TC-26 | Schläge nach vollem Handicap-Unterschied (20 gegen 10 → 7&5) | PASS |
+| TC-27 | Gleichstand nach 18 Löchern: kein Sieger, wartet aufs Stechen | PASS |
+| TC-28 | Stechen trägt nur ein, wer mitspielt (Unbeteiligter → 403) | PASS |
+| TC-29 | Stechen entscheidet, Champion steht, Saison bleibt offen | PASS |
+| TC-30 | Admin korrigiert ein Playoff-Resultat nach dem Final | PASS (vorher FAIL — BUG-11) |
+| TC-31 | Saison abschliessen: Spieler 403, Admin 200 | PASS |
+| TC-32 | Finalist in abgeschlossener Saison: 400 | PASS |
 | UI-01 | Anmelden, Liga-Bildschirm, Tabelle | PASS (mit BUG-09) |
 | UI-02 | Wochenbildschirm: Kurs, Regeln, Countdown, „0 von 3 abgegeben“ | PASS |
 | UI-03 | Score-Eingabe: Stepper, Brutto-Summe gross, Punkte je Loch | PASS |
 | UI-04 | „Abgeben“ bleibt gesperrt ohne Foto und Zähler (Opacity 0.45, `not-allowed`) | PASS |
 | UI-05 | Zähler-Auswahl lesbar | **FAIL — BUG-07** |
 | UI-06 | Keine Fehler in der Browser-Konsole | PASS |
+| UI-07 | Playoff-Bracket: „Kurs eintragen“ nur beim Admin, nicht beim Spieler | PASS |
+| UI-08 | Saison abschliessen, archivieren, wieder öffnen | PASS (vorher FAIL — BUG-12) |
 
-Ausserdem grün: die vorhandenen 120 Unit-Tests (`npm test`) und `npm run typecheck`.
+Ausserdem grün: die vorhandenen 128 Unit-Tests (`npm test`) und `npm run typecheck`.
 
 Bemerkenswert sauber gelöst: die Fensterprüfung beim Anfangen einer Karte, der Schutz gegen
 das Löschen einer gespielten Saison, das Ersetzen eines Kurses mit bereits abgegebenen Karten,
@@ -428,9 +726,11 @@ die Lochliste wirklich leert.
 
 ## 5. Was dieser Durchgang nicht abdeckt
 
-- **Playoffs** (Seeding 1–8/4–5/3–6/2–7, Matchplay-Auswertung, Stechen, Spiel um Platz 3,
-  Weiterkommen bei nicht gespieltem Match). `src/core/matchplay.ts` hat 10 grüne Unit-Tests,
-  der Weg durch die App wurde nicht gespielt.
+- **Playoffs** sind seit dem 12. November durchgespielt (Abschnitte 2c und 2d) — bis auf
+  zwei Punkte: das **kampflose Weiterkommen**, wenn ein Match nicht zustande kommt
+  (`walkover`), und ein Playoff mit **Top 4** statt Top 8. Beim Walkover ist die Setznummer
+  neuerdings auch in den späteren Runden bekannt; dass er den Richtigen weiterschickt, ist
+  damit wahrscheinlicher, aber nicht geprüft.
 - **Terminplaner** (4 Zusagen, Slotdauer, Überlappung, .ics-Export).
 - **Clubhaus** (Themen, Antworten, Reaktionen, Kommentare an der Karte).
 - **Mails** (Brevo war im Test abgeschaltet, `MAIL_IN_DEV=0`): Erinnerung um 06:00,
@@ -456,14 +756,19 @@ BUG-02 (Eichphase) — **am 11. November erledigt**, siehe Abschnitt 2b.
 Code, die rückwirkend nicht mehr sauber zu korrigieren gewesen wären — **am 11. November
 aufgelöst**, BUG-04 mit einer bewussten Regeländerung in SPEC 6.
 
-**Reihenfolge der Behebung:** ~~BUG-03 → BUG-01 → BUG-02 → BUG-04 → BUG-05~~ (erledigt) →
-BUG-07 → BUG-06 → BUG-08 → BUG-09.
+**Vor den Playoffs zu beheben waren:** BUG-10 und BUG-11 — **am 12. November erledigt**,
+siehe Abschnitt 2d, beide mit einer bewussten Regeländerung in SPEC 8: den Kurs trägt im
+Playoff der Admin ein, und die Saison endet erst, wenn der Admin sie abschliesst.
+
+**Reihenfolge der Behebung:** ~~BUG-03 → BUG-01 → BUG-02 → BUG-04 → BUG-05~~ (11.11.) →
+~~BUG-10 → BUG-11 → BUG-12~~ (12.11.) → BUG-07 → BUG-06 → BUG-08 → BUG-09.
 
 **Freigabereife:** Die Grundwege — Konto, Saison, Woche, Kurs, Karte, Bestätigung, Tabelle —
-tragen. Was fehlt, ist nicht Stabilität, sondern Dichtigkeit an drei Stellen, an denen eine
-Liga auseinanderfällt: Fristen, Handicap-Regel und die Frage, wer eine Karte bestätigen darf.
-Mit BUG-01 bis BUG-05 behoben halte ich die Grundsaison für spielbar; die Playoffs sind vorher
-noch nicht durchgespielt worden und gehören eigens getestet, bevor Woche 10 vorbei ist.
+tragen, und seit dem 12. November auch der Playoff-Weg von der Setzliste bis zum Champion:
+Bracket, Matchplay-Rechnung, Vorgabeschläge, Stechen und Saisonabschluss stimmen. Offen sind
+nur noch die vier kleineren Befunde BUG-06 bis BUG-09 — keiner davon rührt an ein Resultat.
+Grundsaison und Playoffs halte ich damit für spielbar; ungetestet bleibt im Playoff das
+kampflose Weiterkommen und ein Bracket mit Top 4.
 
 ---
 
@@ -483,4 +788,28 @@ nach einer Behebung unverändert erneut laufen lassen:
 node scripts/seed-test.mjs && node scripts/qa/qa1.mjs   # Aufbau + Grundprüfungen
 node scripts/qa/qa2.mjs                                 # Regression für BUG-01, BUG-05, BUG-06
 node scripts/seed-test.mjs && node scripts/qa/qa3.mjs   # Regression für BUG-02, BUG-04
+```
+
+Der Playoff-Durchgang läuft gegen eine **zweite** Testdatenbank, damit er sich nicht mit dem
+Durchklicken in `wintigolf_test` ins Gehege kommt — der Durchgang dauert gut zehn Minuten und
+muss seine eigenen Daten die ganze Zeit wiederfinden:
+
+```bash
+node scripts/qa/make-qa-db.mjs                          # legt wintigolf_qa an, schreibt .env.qa
+npx vite --mode qa --port 5190                          # Dev-Server auf dieser Datenbank
+```
+
+```bash
+node scripts/qa/seed-playoffs8.mjs && QA_BASE=http://localhost:5190 node scripts/qa/qa4-playoffs.mjs
+```
+
+`qa4-playoffs.mjs favoriten` spielt dasselbe Bracket mit den Favoriten-Siegern 1, 4, 3, 2 —
+das ist die Stellung, in der BUG-10 sichtbar wurde. `qa5-playoff-rest.mjs` setzt direkt auf
+den Lauf von `qa4` auf: es korrigiert in der **abgeschlossenen** Saison das Final-Resultat
+(TC-30), prüft, dass ein Spieler das nicht kann (TC-32), und legt für das Stechen durch einen
+Unbeteiligten (TC-28) eine frische Saison an. Reihenfolge also:
+
+```bash
+node scripts/qa/seed-playoffs8.mjs && node scripts/qa/qa4-playoffs.mjs
+node scripts/qa/qa5-playoff-rest.mjs
 ```

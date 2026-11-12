@@ -136,7 +136,7 @@ export async function startPlayoffs(season: SeasonRow, table: { userId: string }
       userId: player.userId,
       kind: 'playoff-start',
       title: `Die Playoffs stehen — du bist als Nummer ${index + 1} gesetzt`,
-      body: 'Schau dir das Bracket an und trag deinen Kurs ein, wenn du dran bist.',
+      body: 'Schau dir das Bracket an. Den Kurs trägt der Admin ein.',
       link: '#/playoffs',
       dedupeKey: `playoff-start:${season.id}:${player.userId}`,
     })
@@ -157,8 +157,6 @@ export interface MatchView {
   away: { id: string; name: string; seed: number | null; avatarUrl: string | null } | null
   courseId: string | null
   courseName: string | null
-  /** Wer den Kurs bestimmt: der höher gesetzte Spieler. */
-  pickerId: string | null
   winnerId: string | null
   result: string | null
   decidedBy: string | null
@@ -255,13 +253,6 @@ function view(row: any): Omit<MatchView, 'live' | 'cards'> {
       : null,
     courseId: row.course_id,
     courseName: row.course_name,
-    // Der höher gesetzte Spieler ist der mit der kleineren Nummer.
-    pickerId:
-      row.home_seed !== null && row.away_seed !== null
-        ? row.home_seed <= row.away_seed
-          ? row.home_id
-          : row.away_id
-        : row.home_id,
     winnerId: row.winner_id,
     result: row.result,
     decidedBy: row.decided_by,
@@ -297,15 +288,18 @@ export async function advanceBracket(season: SeasonRow): Promise<void> {
 
   await fillNextRounds(season.id)
 
-  /* Ist der Final entschieden, ist die Saison vorbei. */
+  /**
+   * Ist der Final entschieden, steht der Champion — die Saison schliesst
+   * deswegen aber nicht. Das macht der Admin von Hand, wenn alles stimmt.
+   * Ein Final ist der Moment, in dem am ehesten jemand danebengreift (ein
+   * Stechen auf den falschen Namen, eine Karte mit einem Zahlendreher), und
+   * eine Saison, die sich selber zumacht, nimmt genau dann das Werkzeug weg,
+   * mit dem man es noch richtigstellen könnte.
+   */
   const final = (await sql`
     SELECT winner_id FROM matches WHERE season_id = ${season.id} AND round_name = 'final'
   `) as any[]
   if (final[0]?.winner_id) {
-    await sql`
-      UPDATE seasons SET status = 'finished', updated_at = now()
-      WHERE id = ${season.id} AND status <> 'finished'
-    `
     await notify({
       userId: final[0].winner_id,
       kind: 'champion',
@@ -319,13 +313,28 @@ export async function advanceBracket(season: SeasonRow): Promise<void> {
   void settings
 }
 
-/** Sieger in die nächste Runde setzen, Verlierer der Halbfinals ins kleine Finale. */
+/**
+ * Sieger in die nächste Runde setzen, Verlierer der Halbfinals ins kleine Finale.
+ *
+ * Die Setznummer reist mit. Sie steht in dem Match, aus dem der Spieler kommt,
+ * und wird sonst nirgends mehr nachgeschlagen: ohne sie stünde ab dem
+ * Halbfinal niemand mehr mit einer Nummer da — in der Bracket-Ansicht nicht,
+ * und beim kampflosen Weiterkommen auch nicht, das ohne Nummern immer den
+ * Heim-Platz bevorzugen würde.
+ */
 async function fillNextRounds(seasonId: string): Promise<void> {
   const matches = (await sql`
-    SELECT id, round_name, slot, home_id, away_id, winner_id FROM matches
+    SELECT id, round_name, slot, home_id, away_id, home_seed, away_seed, winner_id FROM matches
     WHERE season_id = ${seasonId}
     ORDER BY slot
   `) as any[]
+
+  /** Die Setznummer dessen, der dieses Match gewonnen hat. */
+  const seedOfWinner = (m: any): number | null =>
+    m.winner_id === m.home_id ? m.home_seed : m.winner_id === m.away_id ? m.away_seed : null
+  /** Die Setznummer dessen, der es verloren hat. */
+  const seedOfLoser = (m: any): number | null =>
+    m.winner_id === m.home_id ? m.away_seed : m.winner_id === m.away_id ? m.home_seed : null
 
   const by = (name: string) => matches.filter((m) => m.round_name === name)
   const order = ['quarter', 'semi', 'final']
@@ -341,11 +350,17 @@ async function fillNextRounds(seasonId: string): Promise<void> {
       if (!left || !right) continue
       const home = left.winner_id
       const away = right.winner_id
-      if (home && target.home_id !== home) {
-        await sql`UPDATE matches SET home_id = ${home} WHERE id = ${target.id}`
+      if (home && (target.home_id !== home || target.home_seed === null)) {
+        await sql`
+          UPDATE matches SET home_id = ${home}, home_seed = ${seedOfWinner(left)}
+          WHERE id = ${target.id}
+        `
       }
-      if (away && target.away_id !== away) {
-        await sql`UPDATE matches SET away_id = ${away} WHERE id = ${target.id}`
+      if (away && (target.away_id !== away || target.away_seed === null)) {
+        await sql`
+          UPDATE matches SET away_id = ${away}, away_seed = ${seedOfWinner(right)}
+          WHERE id = ${target.id}
+        `
       }
     }
   }
@@ -354,11 +369,17 @@ async function fillNextRounds(seasonId: string): Promise<void> {
   const semis = by('semi')
   if (third && semis.length === 2 && semis.every((s) => s.winner_id)) {
     const losers = semis.map((s) => (s.winner_id === s.home_id ? s.away_id : s.home_id))
-    if (third.home_id !== losers[0]) {
-      await sql`UPDATE matches SET home_id = ${losers[0]} WHERE id = ${third.id}`
+    if (third.home_id !== losers[0] || third.home_seed === null) {
+      await sql`
+        UPDATE matches SET home_id = ${losers[0]}, home_seed = ${seedOfLoser(semis[0])}
+        WHERE id = ${third.id}
+      `
     }
-    if (third.away_id !== losers[1]) {
-      await sql`UPDATE matches SET away_id = ${losers[1]} WHERE id = ${third.id}`
+    if (third.away_id !== losers[1] || third.away_seed === null) {
+      await sql`
+        UPDATE matches SET away_id = ${losers[1]}, away_seed = ${seedOfLoser(semis[1])}
+        WHERE id = ${third.id}
+      `
     }
   }
 }

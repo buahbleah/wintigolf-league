@@ -194,14 +194,20 @@ Zahlenwerte. Eine Umschaltung wirkt nur auf künftige Runden.
   **rechnet die App Loch für Loch selber aus**.
 - Schläge nach **vollem Handicap-Unterschied** (100 %), verteilt nach
   Stroke-Index.
-- Den Kurs wählt der **höher gesetzte** Spieler, dieselben Kursregeln wie in
-  der Saison.
+- Den Kurs trägt im Playoff der **Admin** ein, dieselben Kursregeln wie in der
+  Saison. Anders als in der Grundsaison wählt ihn nicht ein Spieler: ab dem
+  Halbfinal steht erst kurz vorher fest, wer antritt.
+- Die **Setznummer reist mit** — wer weiterkommt, behält sie bis in den Final.
 - Gleichstand nach 18 Löchern: **Stechen ab Loch 1**.
 - Kommt ein Match nicht zustande, kommt der höher gesetzte Spieler weiter; der
   Admin kann das überschreiben.
 - **Spiel um Platz 3**: Schalter im Admin-Menü.
 - **Overall Winner** ist der Sieger des Finals. Der Erste der Grundsaison wird
   separat als **Grundsaison-Sieger** ausgewiesen.
+- Der entschiedene Final macht den Champion fest, **beendet die Saison aber
+  nicht**. Abgeschlossen wird sie vom Admin von Hand — bis dahin lässt sich
+  jedes Resultat noch korrigieren. Eine abgeschlossene Saison kann der Admin
+  wieder öffnen; erst das **Archivieren** macht sie endgültig zu.
 
 ## 9. Konten und Rollen
 
@@ -211,7 +217,11 @@ Zahlenwerte. Eine Umschaltung wirkt nur auf künftige Runden.
 - **Admin** darf: Saison und Wochen anlegen und verschieben, Liga pausieren,
   Kurse zuteilen und korrigieren, Karten bestätigen und korrigieren,
   Handicaps setzen, Einzelrunden freigeben, Spieler ausschliessen, alle
-  Einstellungen ändern, weitere Admins ernennen.
+  Einstellungen ändern, weitere Admins ernennen, die Saison abschliessen und
+  archivieren.
+- Was der Admin darf, hört **nicht** mit dem Final auf. In einer
+  abgeschlossenen Saison kommt er weiterhin an Matches, Karten und Handicaps;
+  für die Spieler ist dort Schluss.
 - Erster Admin: `info@crossfitgleis10.ch`.
 
 ## 10. Terminplaner

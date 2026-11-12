@@ -29,6 +29,24 @@ export async function currentSeason(): Promise<SeasonRow | null> {
   return rows[0] ?? null
 }
 
+/**
+ * Dasselbe für den Admin — eine abgeschlossene Saison zählt noch dazu.
+ *
+ * Für die Spieler ist mit dem Abschluss Schluss. Der Admin muss danach noch
+ * hinkommen: ein Handicap richtigstellen, eine Karte nachrechnen lassen. Erst
+ * das Archivieren macht die Saison endgültig zu.
+ */
+export async function adminSeason(): Promise<SeasonRow | null> {
+  const rows = (await sql`
+    SELECT id, name, status, join_code, settings, started_at, paused_at
+    FROM seasons
+    WHERE status IN ('draft','active','playoffs','finished')
+    ORDER BY created_at DESC
+    LIMIT 1
+  `) as any[]
+  return rows[0] ?? null
+}
+
 export async function seasonById(id: string): Promise<SeasonRow> {
   const rows = (await sql`
     SELECT id, name, status, join_code, settings, started_at, paused_at

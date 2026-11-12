@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { sql } from '../_lib/db.js'
 import { handler, HttpError, json } from '../_lib/http.js'
 import { requireAdmin } from '../_lib/auth.js'
-import { currentSeason } from '../_lib/season.js'
+import { adminSeason } from '../_lib/season.js'
 import { recomputeHandicap } from '../_lib/handicap.js'
 
 /**
@@ -17,7 +17,7 @@ import { recomputeHandicap } from '../_lib/handicap.js'
  */
 export default handler(['POST'], async (req: VercelRequest, res: VercelResponse) => {
   await requireAdmin(req)
-  const season = await currentSeason()
+  const season = await adminSeason()
   if (!season) throw new HttpError(400, 'Es läuft keine Saison.')
 
   const players = (await sql`

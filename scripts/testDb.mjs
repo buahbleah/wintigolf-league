@@ -10,14 +10,18 @@
  */
 import dotenv from 'dotenv'
 
-const TEST_DB = 'wintigolf_test'
+/**
+ * Die Datenbanken, in denen ein Skript aufräumen darf. `wintigolf` — die Liga —
+ * steht hier bewusst nicht, und dabei bleibt es.
+ */
+const ERLAUBT = new Set(['wintigolf_test', 'wintigolf_qa'])
 
-export function testDatabaseUrl() {
-  dotenv.config({ path: '.env.test' })
+export function testDatabaseUrl(envFile = '.env.test') {
+  dotenv.config({ path: envFile, override: true })
   const url = process.env.DATABASE_URL
 
   if (!url) {
-    console.error('In .env.test steht keine DATABASE_URL. Erst `npm run db:test` laufen lassen.')
+    console.error(`In ${envFile} steht keine DATABASE_URL. Erst \`npm run db:test\` laufen lassen.`)
     process.exit(1)
   }
 
@@ -25,14 +29,14 @@ export function testDatabaseUrl() {
   try {
     name = new URL(url).pathname.replace(/^\//, '')
   } catch {
-    console.error('Die DATABASE_URL aus .env.test ist keine gültige Adresse.')
+    console.error(`Die DATABASE_URL aus ${envFile} ist keine gültige Adresse.`)
     process.exit(1)
   }
 
-  if (name !== TEST_DB) {
+  if (!ERLAUBT.has(name)) {
     console.error(
-      `Abbruch: Dieses Skript löscht Saisons und läuft nur gegen "${TEST_DB}".\n` +
-        `Die Adresse in .env.test zeigt aber auf "${name}".`,
+      `Abbruch: Dieses Skript löscht Saisons und läuft nur gegen ${[...ERLAUBT].join(' oder ')}.\n` +
+        `Die Adresse in ${envFile} zeigt aber auf "${name}".`,
     )
     process.exit(1)
   }

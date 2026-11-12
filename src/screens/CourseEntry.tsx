@@ -43,16 +43,17 @@ export function CourseEntry({
     if (!matchId) return
     let cancelled = false
     void api
-      .get<{ matches: { id: string; weekId: string; home: any; away: any; pickerId: string }[] }>(
-        '/api/playoffs',
-      )
+      .get<{ matches: { id: string; weekId: string; home: any; away: any }[] }>('/api/playoffs')
       .then((res) => {
         if (cancelled) return
         const match = res.matches.find((m) => m.id === matchId)
         if (!match) return
         setMatchWeekId(match.weekId)
-        const other = match.pickerId === match.home?.id ? match.away : match.home
-        setOpponent(other?.name ?? null)
+        /* Der Admin trägt den Kurs ein und spielt selber nicht mit — also
+           beide Namen, nicht «der Gegner». */
+        setOpponent(
+          match.home && match.away ? `${match.home.name} gegen ${match.away.name}` : null,
+        )
       })
       .catch(() => {})
     return () => {
@@ -399,7 +400,7 @@ export function CourseEntry({
       <div className="page-head">
         <span className="eyebrow">
           Woche {week.number}
-          {opponent ? ' · gegen ' + opponent : ''}
+          {opponent ? ' · ' + opponent : ''}
         </span>
         <h1>Kurs eintragen</h1>
         <p className="lede">
