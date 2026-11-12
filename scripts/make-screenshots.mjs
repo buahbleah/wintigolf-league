@@ -68,8 +68,8 @@ async function drehbuch() {
    */
   return [
     { datei: '01-anmelden', route: '/', ohneAnmeldung: true, erwartet: 'Anmelden', mindestens: 40 },
-    { datei: '02-tabelle', route: '/', nicht: 'Noch keine Runde gespielt' },
-    { datei: '03-verlauf', route: '/', scroll: 980, weiter: true, nicht: 'Noch keine Runde gespielt' },
+    { datei: '02-tabelle', route: '/', rahmen: true, nicht: 'Noch keine Runde gespielt' },
+    { datei: '03-alle-wochen', route: '/', rahmen: true, scroll: 980, weiter: true, nicht: 'Noch keine Runde gespielt' },
     { datei: '04-power-rankings', route: '/power', nicht: 'Dafür braucht es' },
     { datei: '05-woche-kurs', route: '/woche', erwartet: 'Winterberg' },
     { datei: '06-woche-rangliste', route: '/woche', scroll: 1100, weiter: true, erwartet: 'Winterberg' },
@@ -256,13 +256,25 @@ async function auswerten(cdp, ausdruck, aufPromise = false) {
  * des Ladens ist das Dokument leer, und ein "dieses Wort darf nicht vorkommen"
  * wäre dann immer erfüllt — und kein Ladekreisel.
  */
+/**
+ * Das Dokument, um das es geht.
+ *
+ * Normalerweise die Seite selbst. Szenen mit `rahmen` laufen in einem Rahmen
+ * innerhalb der Seite — siehe `rahmenSetzen`, warum.
+ */
+function dok(szene) {
+  return szene.rahmen ? `document.getElementById('shot').contentDocument` : 'document'
+}
+
 async function prüfeSzene(cdp, szene) {
   return await auswerten(
     cdp,
     `(() => {
-      const t = document.body.textContent
+      const d = ${dok(szene)}
+      if (!d || !d.body) return false
+      const t = d.body.textContent
       if (t.trim().length < ${szene.mindestens ?? 200}) return false
-      if (document.querySelector('.spinner')) return false
+      if (d.querySelector('.spinner')) return false
       ${szene.erwartet ? `if (!t.includes(${JSON.stringify(szene.erwartet)})) return false` : ''}
       ${szene.nicht ? `if (t.includes(${JSON.stringify(szene.nicht)})) return false` : ''}
       return true
@@ -270,10 +282,30 @@ async function prüfeSzene(cdp, szene) {
   )
 }
 
-/** Scrollt den Container, der sich wirklich scrollen lässt. */
-function scrollBefehl(wohin) {
+/**
+ * Die Liga-Startseite in einem Rahmen laden.
+ *
+ * Diese eine Seite holt beim Start mehr Daten als jede andere, und im
+ * ferngesteuerten Browser kam die Tabelle dabei nie an — auf dem Bild stand
+ * "Noch keine Runde gespielt", mitten in der Saison. In einem Rahmen auf einer
+ * ansonsten leeren Seite lädt dieselbe Adresse auf Anhieb. Warum, ist nicht
+ * geklärt; dass es verlässlich funktioniert, schon.
+ */
+function rahmenSetzen(route) {
   return `(() => {
-    const kandidaten = [...document.querySelectorAll('.page,.app,main'), document.scrollingElement, document.body]
+    document.documentElement.style.cssText = 'margin:0;background:#0b0f0d'
+    document.body.style.cssText = 'margin:0;background:#0b0f0d;overflow:hidden'
+    document.body.innerHTML =
+      '<iframe id=shot src="${BASIS}/#${route}" style="width:${BREITE}px;height:${HÖHE}px;border:0;display:block"></iframe>'
+    return true
+  })()`
+}
+
+/** Scrollt den Container, der sich wirklich scrollen lässt. */
+function scrollBefehl(wohin, szene = {}) {
+  return `(() => {
+    const d = ${dok(szene)}
+    const kandidaten = [...d.querySelectorAll('.page,.app,main'), d.scrollingElement, d.body]
     for (const k of kandidaten) {
       if (k && k.scrollHeight > k.clientHeight + 40) {
         k.scrollTop = ${wohin}
@@ -354,7 +386,7 @@ try {
     width: BREITE,
     height: HÖHE,
     deviceScaleFactor: SCHÄRFE,
-    mobile: true,
+    mobile: false,
   })
   await cdp.ruf('Page.navigate', { url: BASIS })
   await schlaf(1200)
@@ -378,10 +410,26 @@ try {
      * was schon steht.
      */
     const neuLadenNötig = !szene.weiter
-    if (neuLadenNötig) await cdp.ruf('Page.navigate', { url: `${BASIS}/#${szene.route}` })
+    if (neuLadenNötig && szene.rahmen) {
+      /* Die Seite selbst bleibt leer und trägt nur den Rahmen; geladen wird
+         die App darin. */
+      await cdp.ruf('Page.navigate', { url: BASIS })
+      await schlaf(900)
+      await auswerten(cdp, rahmenSetzen(szene.route))
+      await schlaf(2500)
+    } else if (neuLadenNötig) {
+      await cdp.ruf('Page.navigate', { url: `${BASIS}/#${szene.route}` })
+    }
 
-    let steht = szene.weiter ? await prüfeSzene(cdp, szene) : false
+    let steht = szene.weiter || szene.rahmen ? await prüfeSzene(cdp, szene) : false
     for (let versuch = 1; versuch <= 5 && !steht; versuch++) {
+      if (szene.rahmen) {
+        /* Im Rahmen hilft nur, ihn noch einmal zu setzen. */
+        await auswerten(cdp, rahmenSetzen(szene.route))
+        await schlaf(2500)
+        steht = await prüfeSzene(cdp, szene)
+        continue
+      }
       if (versuch === 1) {
         await cdp.ruf('Page.reload', {})
       } else {
@@ -417,12 +465,24 @@ try {
     if (!steht) console.warn(`  ${szene.datei}: Prüfung nicht bestanden — Bild ansehen.`)
 
     if (szene.scroll) {
-      const wohin = await auswerten(cdp, scrollBefehl(szene.scroll))
+      const wohin = await auswerten(cdp, scrollBefehl(szene.scroll, szene))
       if (String(wohin).startsWith('nichts')) console.warn(`  ${szene.datei}: ${wohin}`)
       await schlaf(500)
     }
 
-    const bild = await cdp.ruf('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false })
+    /*
+     * Mit festem Ausschnitt und erzwungenem Neuzeichnen.
+     *
+     * Ohne das nahm Chrome den zuletzt gezeichneten Stand — die Prüfung las
+     * die volle Tabelle aus dem Dokument, und auf dem Bild stand trotzdem
+     * "Noch keine Runde gespielt". Der Ausschnitt gibt zugleich die Grösse
+     * vor, unabhängig davon, wie gross das Fenster gerade ist.
+     */
+    const bild = await cdp.ruf('Page.captureScreenshot', {
+      format: 'png',
+      captureBeyondViewport: true,
+      clip: { x: 0, y: 0, width: BREITE, height: HÖHE, scale: 1 },
+    })
     writeFileSync(resolve(ziel, `${szene.datei}.png`), Buffer.from(bild.data, 'base64'))
 
     /* Was im Augenblick der Aufnahme wirklich im Dokument stand — die Zeile
