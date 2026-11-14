@@ -40,6 +40,25 @@ export interface HandicapStep {
 }
 
 /**
+ * Ein Eingriff des Admins, mitten in der Saison.
+ *
+ * Er setzt den Motor neu an: ab hier gilt der gesetzte Wert, und gemessen wird
+ * wieder von vorne. Die Runden davor bleiben im Verlauf stehen, zählen für die
+ * Messung aber nicht mehr mit.
+ *
+ * Das ist die einzige Lesart, die hält. Nähme der Motor die alten Runden
+ * weiter, zöge er das Handicap binnen dreier Runden dorthin zurück, wo es vor
+ * der Korrektur stand — und der Admin korrigiert ja gerade deshalb, weil diese
+ * Runden das Falsche sagen.
+ */
+export interface ManualCorrection {
+  /** Der Wert, den der Admin gesetzt hat. */
+  value: number
+  /** Nach wie vielen Runden er gesetzt wurde. 0 heisst: vor allen. */
+  afterRounds: number
+}
+
+/**
  * Die WHS-Tabelle für kurze Historien (Rule 5.2a): wie viele der tiefsten
  * Differentials zählen und was danach noch abgezogen wird.
  */
@@ -88,6 +107,7 @@ export function replaySeason(
   startingIndex: number,
   rounds: HandicapRound[],
   settings: LeagueSettings,
+  correction?: ManualCorrection | null,
 ): HandicapStep[] {
   const steps: HandicapStep[] = []
   let current = startingIndex
@@ -105,7 +125,14 @@ export function replaySeason(
    */
   let lowTarget: number | null = null
 
-  for (const round of rounds) {
+  for (const [index, round] of rounds.entries()) {
+    /* Hier hat der Admin eingegriffen: Wert setzen, Messung neu anfangen. */
+    if (correction && index === correction.afterRounds) {
+      current = correction.value
+      differentials.length = 0
+      lowTarget = null
+    }
+
     const before = current
     differentials.push(round.differential)
 
@@ -192,6 +219,21 @@ export function replaySeason(
   }
 
   return steps
+}
+
+/**
+ * Das Handicap, auf dem ein Spieler nach dieser Rechnung steht.
+ *
+ * Der letzte Schritt — ausser der Admin hat nach der letzten Runde eingegriffen.
+ * Dann gilt sein Wert, und zwar so lange, bis wieder gespielt wird.
+ */
+export function finalIndex(
+  startingIndex: number,
+  steps: HandicapStep[],
+  correction?: ManualCorrection | null,
+): number {
+  if (correction && correction.afterRounds >= steps.length) return correction.value
+  return steps.length ? steps[steps.length - 1].after : startingIndex
 }
 
 /** Die Bewegung nach CONGU: Punkte gegen die Pufferzone. */

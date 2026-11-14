@@ -1,7 +1,7 @@
 /**
  * QA-Harness 2 — Deadline, Bestätigung, Eichphase, Grenzwerte.
  */
-const BASE = 'http://localhost:5181'
+const BASE = process.env.QA_BASE ?? 'http://localhost:5181'
 const PNG =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
 
@@ -148,6 +148,32 @@ check('TC-18', 'Unsinnige IDs geben einen sauberen Fehler',
   'Status 400 oder 404, kein 500',
   `Woche: ${badWeek.status} "${badWeek.data?.error}" · Runde: ${badRound.status} "${badRound.data?.error}"`,
   badWeek.status !== 500 && badRound.status !== 500)
+
+/* ===== TC-19b  Korrektur in der Eichphase zieht den Startwert mit ===== */
+/*
+ * Die andere Hälfte der Regel aus SPEC 6, Gegenstück zu TC-42 in qa7: in der
+ * Eichphase wird auf dem Startwert gespielt, eine Korrektur muss ihn also
+ * mitnehmen. Nach der Eichphase darf sie es nicht mehr.
+ */
+const spielerVorher = (await call(chef, 'GET', '/api/admin/players')).data.players.find(
+  (p) => p.email === 'drei@example.com',
+)
+const eichKorrektur = await call(chef, 'PATCH', '/api/admin/players', {
+  userId: spielerVorher.id,
+  indoorHandicap: 21.5,
+})
+const spielerNachher = (await call(chef, 'GET', '/api/admin/players')).data.players.find(
+  (p) => p.id === spielerVorher.id,
+)
+check(
+  'TC-19b',
+  'Korrektur in der Eichphase bewegt auch den Startwert (SPEC 6)',
+  'Startwert und Indoor stehen beide auf 21.5 — gespielt wird in Woche 1 bis 3 auf dem Startwert',
+  `Status ${eichKorrektur.status} · Start ${spielerVorher.startingHandicap} → ${spielerNachher.startingHandicap} · Indoor ${spielerVorher.indoorHandicap} → ${spielerNachher.indoorHandicap}`,
+  eichKorrektur.status === 200 &&
+    spielerNachher.startingHandicap === 21.5 &&
+    spielerNachher.indoorHandicap === 21.5,
+)
 
 console.log('\n--- Zusammenfassung Teil 2 ---')
 console.log(`${results.filter((r) => r.pass).length} PASS / ${results.filter((r) => !r.pass).length} FAIL`)

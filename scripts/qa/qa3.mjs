@@ -5,7 +5,7 @@
  * Vergangenheit, Woche 2 läuft. Gespielt wird als Admin, weil nur der in einer
  * abgelaufenen Woche noch eine Karte anfangen darf.
  */
-const BASE = 'http://localhost:5181'
+const BASE = process.env.QA_BASE ?? 'http://localhost:5181'
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
 const s = () => ({ cookie: null })
 async function call(ses, method, path, payload) {

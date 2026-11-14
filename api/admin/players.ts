@@ -113,9 +113,13 @@ export default handler(['GET', 'PATCH'], async (req: VercelRequest, res: VercelR
          * Tabelle, gespielt würde aber weiter auf dem alten Startwert.
          */
         const calibrationWeeks = settingsOf(season).calibrationWeeks
+        /* `regular` — so heissen die Spielwochen. Stand hier einmal `season`,
+           eine Art, die es nicht gibt: dann trifft die Abfrage nie etwas,
+           coalesce liefert 1, und die App hält sich bei jeder Korrektur für
+           Woche 1. */
         const week = (await sql`
           SELECT coalesce(max(number), 1) AS n FROM weeks
-          WHERE season_id = ${season.id} AND kind = 'season' AND starts_at <= now()
+          WHERE season_id = ${season.id} AND kind = 'regular' AND starts_at <= now()
         `) as any[]
         if (Number(week[0].n) <= calibrationWeeks) {
           await sql`

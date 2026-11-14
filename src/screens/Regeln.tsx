@@ -155,6 +155,10 @@ export function Regeln({ data }: { data: LeagueData }) {
           label="Gespielte Runde"
           value="behält ihr Handicap — eine Anpassung wirkt nur nach vorne"
         />
+        <Rule
+          label="Eingriff des Admins"
+          value="gilt ab der nächsten Runde; gemessen wird danach wieder von vorne"
+        />
       </div>
 
       <div className="card stack">

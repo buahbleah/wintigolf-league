@@ -113,6 +113,15 @@ das gespielt wird).
 - Das Indoor-Handicap startet bei **50 % des Outdoor-Handicaps**.
 - Bearbeitbar ist es, bis die **erste Runde der Saison startet**. Danach
   ändert es nur noch das System; der Admin kann eingreifen, sichtbar markiert.
+- **Ein Eingriff des Admins setzt den Motor neu an.** Ab der nächsten Runde
+  gilt der gesetzte Wert; die Runden davor bleiben im Verlauf stehen, zählen
+  für die Messung aber nicht mehr mit. Der Motor misst wieder selber, sobald
+  nach dem Eingriff drei Runden beisammen sind. Nur so hält eine Korrektur —
+  nähme er die alten Runden weiter, zöge er das Handicap binnen dreier Runden
+  dorthin zurück, wo es vorher stand, und genau das wollte der Admin ja nicht.
+- In der **Eichphase** bewegt ein Eingriff auch den Startwert, denn dort wird
+  auf ihm gespielt. Danach bleibt der Startwert stehen: eine Korrektur gilt ab
+  jetzt und schreibt nicht die halbe Saison um.
 - Jede Runde speichert fest, mit welchem Handicap sie gespielt wurde. Eine
   spätere Änderung rechnet nie eine alte Runde um.
 - **Woche 1 bis 3 ist Eichphase**: gespielt wird auf dem Startwert, die Wochen

@@ -2,7 +2,7 @@
  * QA-Harness 1 — Wintigolf League, Testserver auf :5181 (Testdatenbank).
  * Setup + Integritätstests rund um Runde, Zähler, Deadline, Handicap.
  */
-const BASE = 'http://localhost:5181'
+const BASE = process.env.QA_BASE ?? 'http://localhost:5181'
 
 const results = []
 function check(id, feature, expected, actual, pass, note = '') {

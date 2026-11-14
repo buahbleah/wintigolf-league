@@ -14,21 +14,20 @@ getrennten Testdatenbank `wintigolf_test` (aus `scripts/make-test-db.mjs` + `scr
 
 | | |
 | --- | --- |
-| Ausgeführte Testfälle | 43 (Grundsaison 19 · Playoffs 15 · Oberfläche 8 · Handicap-Motor 2) |
-| Bestanden | 35 |
-| Fehlgeschlagen | 8 |
+| Ausgeführte Testfälle | 78 (Grundsaison 20 · Playoffs 24 · Termine/Clubhaus/Konten 15 · Gleichzeitigkeit 5 · Oberfläche 12 · Handicap 2) |
+| Bestanden | 68 |
+| Fehlgeschlagen | 10 |
 | Blockiert | 0 |
-| Bestätigte Fehler | 12 (davon 8 behoben, siehe 2b und 2d) |
+| Bestätigte Fehler | 17 (davon 11 behoben, siehe 2b, 2d und 2f) |
 | davon kritisch | 0 |
-| davon hoch | 4 |
-| davon mittel | 6 |
-| davon niedrig | 2 |
-| Vorhandene Testsuite | 128 Unit-Tests grün, `tsc --noEmit` sauber |
-| Abdeckung dieses Durchgangs | Konten, Saison, Wochen, Kurse, Score-Eingabe, Bestätigung, Handicap-Motor, Tabelle, Playoffs von der Setzliste bis zum Champion, Oberfläche der Hauptwege |
+| davon hoch | 6 |
+| davon mittel | 7 |
+| davon niedrig | 4 |
+| Vorhandene Testsuite | 133 Unit-Tests grün, `tsc --noEmit` sauber |
+| Abdeckung dieses Durchgangs | Konten, Saison, Wochen, Kurse, Score-Eingabe, Bestätigung, Handicap-Motor, Tabelle, Playoffs von der Setzliste bis zum Champion inklusive kampflos und Top 4, Terminplaner, Clubhaus, Passwort vergessen, Gleichzeitigkeit, Oberfläche der Hauptwege |
 
-Nicht geprüft (siehe Abschnitt 5): Walkover, Top-4-Playoff, Terminplaner, Clubhaus, Mails,
-Badges, Scorecard-Foto-Auswertung, GolfCourseAPI-Abfrage, PWA/Offline, Passwort-Reset,
-gleichzeitige Zugriffe von mehreren Geräten.
+Nicht geprüft (siehe Abschnitt 5): Mails und Cron, Badges, Scorecard-Foto-Auswertung,
+GolfCourseAPI-Abfrage, PWA/Offline, Nachzügler (`joinedWeek`), Saison 2 und Archiv.
 
 ---
 
@@ -48,6 +47,11 @@ gleichzeitige Zugriffe von mehreren Geräten.
 | BUG-10 | Playoffs | Setznummern fehlen ab dem Halbfinal — der Falsche wählt den Kurs | Hoch | 100 % | **Behoben** (12.11.) |
 | BUG-11 | Playoffs | Nach dem Final lässt sich kein Match mehr korrigieren | Mittel | 100 % | **Behoben** (12.11.) |
 | BUG-12 | Verwaltung | Abgeschlossene Saison verschwindet aus der Verwaltung — „Archivieren“ unerreichbar | Mittel | 100 % | **Behoben** (12.11.) |
+| BUG-13 | Handicap | Eine Korrektur des Admins verschiebt den **Startwert** — in jeder Woche, nicht nur in der Eichphase | Hoch | 100 % | **Behoben** (14.11.) |
+| BUG-14 | Handicap | Die nächste bestätigte Karte wirft die Korrektur des Admins weg | Mittel | 100 % | **Behoben** (14.11.) |
+| BUG-15 | Handicap | Zwei gleichzeitige Bestätigungen schreiben den Handicap-Schritt doppelt in den Verlauf | Niedrig | 100 % | Offen |
+| BUG-16 | Build | Der Arbeitsstand vom 13.11. übersetzt nicht — die Spielerseite antwortet mit 500 | Hoch | 100 % | **Behoben** (14.11., von der Sitzung, die den Umbau macht) |
+| BUG-17 | Tabelle | Ausgeschiedene bleiben in der Tabelle stehen, SPEC 1 sagt, sie verschwinden | Niedrig | 100 % | Offen (Entscheid nötig) |
 
 ---
 
@@ -229,6 +233,152 @@ das kennt `finished` nicht. Damit war auch der Knopf „Archivieren“ nie errei
 im Code seit jeher gibt — vorher ist es bloss niemandem aufgefallen, weil die Saison sich
 selber zumachte und man danach ohnehin nichts mehr vorhatte. Behoben: der Admin bekommt die
 abgeschlossene Saison weiterhin, die Spieler nicht. Siehe BUG-12.
+
+---
+
+## 2e. Zweiter vollständiger Durchgang, 13. November
+
+Diesmal alles noch einmal, und zwar kritisch: erst die Regression über alles, was bisher
+behoben wurde, dann die vier Bereiche, die der Bericht bis gestern als ungeprüft auswies.
+Gelaufen ist alles gegen die getrennte Datenbank `wintigolf_qa` (Server auf Port 5183) —
+die Liga-Datenbank wurde nicht angefasst.
+
+**Vorbemerkung, und zwar eine wichtige:** der Arbeitsbaum enthielt an diesem Morgen
+**nicht eingecheckte Änderungen aus einer anderen Sitzung** (gespeichert am 13.11. um
+23:31–23:34): ein angefangener Umbau auf mehrere Ligen (`requestSeason()`, `seasonsFor()`,
+`api/seasons/join.ts`). Er ist mittendrin stehengeblieben und übersetzt nicht — siehe
+BUG-16. Geprüft wurde darum der Stand, der tatsächlich läuft, und bei jedem Befund steht
+dabei, ob er diesen Umbau betrifft. Nichts davon stammt aus dieser Sitzung, und nichts
+davon wurde von ihr angefasst.
+
+### Regression — hält, was behoben wurde
+
+| Durchgang | Ergebnis |
+| --- | --- |
+| `qa1` — Runde, Zähler, Vorgabe, Punkteleiter | 7 PASS / 0 FAIL |
+| `qa2` — Fristen, Bestätigung, Kursprüfungen, Konten | 11 PASS / 1 FAIL (TC-18 = BUG-06, bekannt) |
+| `qa3` — Eichphase und Deckel | 3 PASS / 0 FAIL |
+| `qa4` / `qa5` — Playoffs end-to-end (12.11. zweimal gelaufen) | 13 PASS / 0 FAIL · 3 PASS / 0 FAIL |
+
+Die Fixes vom 11. und 12. November stehen also alle noch. Die drei Skripte `qa1` bis `qa3`
+nehmen jetzt `QA_BASE`, und `seed-test.mjs` geht durch dieselbe Schleuse wie die anderen
+Seed-Skripte (`node scripts/seed-test.mjs .env.qa`) — damit läuft auch die alte Regression
+in der getrennten Datenbank, statt sich mit dem Durchklicken in `wintigolf_test` zu
+überschneiden.
+
+### Neu geprüft: Playoffs, zweiter Teil (`qa6`) — 9 PASS / 0 FAIL
+
+Die beiden letzten weissen Flecken im Playoff sind jetzt abgedeckt. **Kampflos** verhält
+sich genau nach SPEC 8: nur der Admin darf es setzen (ein Spieler bekommt 403), ohne weitere
+Angabe kommt der höher gesetzte Spieler weiter (`result: kampflos`, `decidedBy: walkover`),
+und der Admin kann auch den tiefer gesetzten weiterschicken. Auf einem noch leeren Match
+gibt es 400 statt eines Phantom-Siegers. Die Setznummern stehen auch nach einem kampflosen
+Match in der nächsten Runde — der Fix von BUG-10 trägt also auch auf diesem Weg.
+
+**Top 4** fängt richtig im Halbfinal an (1–4 und 2–3, kein Viertelfinal, dazu Final und
+Spiel um Platz 3), die Plätze 5 bis 8 bleiben draussen. Ein zweites Bracket über dem
+laufenden gibt 409, und mehr Playoff-Plätze als Spieler geben 400 mit einer Ansage, die
+man versteht.
+
+### Neu geprüft: Eingriffe des Admins ins Handicap (`qa7`) — 2 PASS / 3 FAIL
+
+Hier lagen die beiden ernsten Befunde dieses Durchgangs — beide am 14.11. behoben,
+siehe Abschnitt 2f: **BUG-13** (eine Korrektur
+verschiebt den Startwert, in jeder Woche) und **BUG-14** (die nächste bestätigte Karte wirft
+die Korrektur weg). Beide unten im Einzelnen. Was hält: der Eingriff steht als `manual` im
+Verlauf, und die Runde, die danach angefangen wird, spielt wirklich auf dem gesetzten Wert.
+
+Dazu **BUG-17**: ein Ausgeschiedener bleibt in der Tabelle stehen (ans Ende sortiert und als
+„ausgeschieden“ markiert), während SPEC 1 sagt, er verschwinde daraus. Im Playoff-Seeding
+stimmt es: ausgeschieden heisst nicht gesetzt — statt der ausgeschiedenen Nummer 3 rückte
+die 5 ins Top-4-Bracket.
+
+### Neu geprüft: Termine, Clubhaus, Konten, Robustheit (`qa8`) — 14 PASS / 1 FAIL
+
+Der **Terminplaner** hält: ein Termin in der Vergangenheit gibt 400, zwei Termine zur
+gleichen Zeit geben 409 („Es gibt nur einen Simulator“), der fünfte Spieler bekommt 409 statt
+eines fünften Platzes, zweimal zusagen zählt einmal, und einen fremden Termin absagen gibt
+403. Das **Clubhaus** hält: Thema und Antwort kommen an, ein Beitrag aus Leerzeichen gibt
+400, 50 000 Zeichen geben 400, ohne Anmeldung 401. Die **Konten** halten: falscher Liga-Code
+400, zweites Konto auf dieselbe Adresse 409, und „Passwort vergessen“ antwortet auf eine
+bekannte und eine unbekannte Adresse zeichengleich dasselbe — man kann die Mitgliederliste
+darüber nicht abfragen. Ein erfundenes Reset-Token gibt 400.
+
+Durchgefallen ist TC-60: **BUG-06 ist breiter als gedacht**. Unsinnige IDs geben nicht nur
+bei Woche und Runde 500, sondern auch bei Spieler, Thema, Match und Saison.
+
+### Neu geprüft: zwei Finger auf demselben Knopf (`qa9`) — 4 PASS / 1 FAIL
+
+Zweimal im selben Moment dieselbe Karte anfangen gibt zweimal dieselbe Karte. Zweimal
+abgeben, zweimal bestätigen: kein 500, die Karte steht am Ende einmal auf `confirmed`. Zwei
+widersprüchliche Stechen im selben Moment enden mit genau einem Sieger. Einzig der
+**Verlauf** bekommt bei zwei gleichzeitigen Bestätigungen zwei Einträge für dieselbe Runde
+(BUG-15) — der *Wert* stimmt: ein anschliessendes vollständiges Neurechnen über
+`/api/admin/recompute` liess die Handicaps der beiden Betroffenen unverändert.
+
+### Oberfläche
+
+Termine, Clubhaus, Profil und Woche bauen sich sauber auf, die Navigation stimmt, keine
+Konsolenfehler aus der App selbst. Die **Spielerseite** zeigt statt des Profils eine rote
+Box mit dem Übersetzungsfehler — das ist BUG-16, und so würde es auch jeder Spieler sehen.
+
+---
+
+## 2f. Nachtrag vom 14. November: BUG-13 und BUG-14 behoben
+
+Beide Handicap-Befunde sind repariert, und wie schon bei BUG-04 und BUG-10 steckte hinter
+dem zweiten eine Regelfrage, die beantwortet werden musste.
+
+### BUG-13 — ein Wort
+
+```diff
+- WHERE season_id = ... AND kind = 'season' AND starts_at <= now()
++ WHERE season_id = ... AND kind = 'regular' AND starts_at <= now()
+```
+
+Mehr war es nicht. Die Eichphasen-Prüfung weiss damit wieder, in welcher Woche sie steht,
+und eine Korrektur nach Woche 3 lässt den Startwert in Ruhe.
+
+### BUG-14 — was eine Korrektur eigentlich bedeutet
+
+Die Frage dahinter: Der Admin setzt ein Handicap von Hand. Was soll der Motor beim nächsten
+Durchrechnen damit tun? Zwei Lesarten, und nur eine hält:
+
+- *Weitermessen wie bisher* — dann zieht der Motor das Handicap binnen dreier Runden
+  dorthin zurück, wo es vor der Korrektur stand. Genau das war der Fehler.
+- **Neu ansetzen** — ab der Korrektur gilt der gesetzte Wert, die Runden davor zählen für
+  die Messung nicht mehr mit. Der Admin korrigiert ja gerade deshalb, weil diese Runden das
+  Falsche sagen.
+
+Gewählt ist die zweite, und sie steht jetzt in SPEC 6 und auf der Regelseite: *„Ein Eingriff
+des Admins setzt den Motor neu an. Ab der nächsten Runde gilt der gesetzte Wert; die Runden
+davor bleiben im Verlauf stehen, zählen für die Messung aber nicht mehr mit. Der Motor misst
+wieder selber, sobald nach dem Eingriff drei Runden beisammen sind.“*
+
+Im Code: `replaySeason()` nimmt eine `ManualCorrection` entgegen — Wert und Zahl der Runden
+davor — und fängt an dieser Stelle neu an (Wert setzen, Differentials und Soft-Cap-Tiefstwert
+zurücksetzen). `recomputeHandicap()` holt den letzten `manual`-Eintrag aus dem Verlauf und
+zählt, wie viele Runden vor ihm bestätigt wurden.
+
+### Beleg
+
+```
+PASS  TC-42   Korrektur in Woche 10 · Start 10 → 10 · Indoor 10 → 15
+PASS  TC-19b  Korrektur in Woche 1  · Start 15 → 21.5 · Indoor 15 → 21.5
+PASS  TC-44   gespielt auf Index 15 · Indoor nach der bestätigten Karte: 15
+```
+
+TC-19b ist neu in `qa2` und hält die andere Hälfte der Regel fest: in der Eichphase **muss**
+der Startwert mitgehen, sonst spielt man weiter auf dem alten Wert. Die beiden Testfälle
+zusammen sperren BUG-13 von beiden Seiten ein.
+
+Dazu fünf neue Unit-Tests im Handicap-Motor (133 statt 128): der Eingriff setzt den Wert,
+er bleibt stehen, bis drei neue Runden da sind, danach misst der Motor wieder — und ohne
+Eingriff ändert sich am bisherigen Verlauf nichts.
+
+**BUG-16** hat sich am selben Morgen erledigt: die Sitzung, die den Umbau auf mehrere Ligen
+macht, hat die doppelte Deklaration repariert. `tsc --noEmit` ist wieder sauber. Der Umbau
+selbst ist weiterhin nicht fertig und ungeprüft.
 
 ---
 
@@ -667,6 +817,196 @@ gesetzt werden.
 
 ---
 
+### BUG-13: Eine Korrektur des Admins verschiebt den Startwert — in jeder Woche
+
+**Schwere:** Hoch
+**Bereich:** Handicap / Datenintegrität
+**Umgebung:** QA-Datenbank, acht Spieler, abgeschlossene Grundsaison (Woche 10), Eichphase
+drei Wochen
+
+**Schritte:**
+1. Saison gestartet, Woche 10 — also weit nach der Eichphase.
+2. `PATCH /api/admin/players` mit `{ userId, indoorHandicap: 15.0 }`.
+3. Werte des Spielers lesen.
+
+**Erwartet:** Der Startwert bleibt bei 10.0, nur das Indoor-Handicap wird 15.0. So steht es
+im Code selbst: „Vor dem Start zieht der Startwert mit — danach wird nur noch der aktuelle
+Wert gesetzt … Sonst würde eine Korrektur mitten in der Saison die ganze Geschichte
+umschreiben.“
+**Tatsächlich:** Beide Werte springen auf 15.0.
+
+```
+FAIL  TC-42  Eine Korrektur in Woche 10 lässt den Startwert stehen (SPEC 6)
+      tatsächlich: Status 200 · Start 10 → 15 · Indoor 10 → 15
+```
+
+**Reproduktionsrate:** 3 von 3.
+
+**Ursache:** Die Abfrage, die „in welcher Woche sind wir?“ beantworten soll, sucht nach einer
+Wochenart, die es nicht gibt:
+
+```sql
+-- api/admin/players.ts
+SELECT coalesce(max(number), 1) AS n FROM weeks
+WHERE season_id = ... AND kind = 'season' AND starts_at <= now()
+```
+
+Wochen sind `'regular'` oder `'playoff'` — das steht so auch in der Datenbank
+(`CHECK (kind IN ('regular','playoff'))`). Die Abfrage trifft also nie etwas, `coalesce`
+liefert 1, und `1 <= calibrationWeeks` ist immer wahr: Die App hält sich bei jeder Korrektur
+für Woche 1.
+
+**Tragweite:** `recomputeHandicap()` rechnet die ganze Saison aus dem Startwert nach. Wird
+der verschoben, ändert sich rückwirkend der gesamte Verlauf — genau das, was SPEC 6 mit
+„Eine spätere Änderung rechnet nie eine alte Runde um“ ausschliesst. Nach einer einzigen
+Korrektur in Woche 7 steht die Handicap-Kurve des Spielers von Woche 1 an anders da.
+
+**Herkunft:** Dieser Fehler kam mit dem Fix von BUG-02 am 11. November in den Code
+(Commit `db9b0c2`), also aus dieser Testreihe selbst.
+
+**Vorschlag:** `kind = 'regular'`.
+
+**Status: behoben am 14.11.** Die Wochenart ist richtiggestellt. Eingesperrt ist der Fehler
+jetzt von beiden Seiten: TC-42 prüft, dass eine Korrektur nach der Eichphase den Startwert
+stehenlässt, TC-19b in `qa2`, dass sie ihn in Woche 1 mitnimmt.
+
+---
+
+### BUG-14: Die nächste bestätigte Karte wirft die Korrektur des Admins weg
+
+**Schwere:** Mittel
+**Bereich:** Handicap
+
+**Vorbedingung:** Der Admin hat das Indoor-Handicap eines Spielers auf 15.0 gesetzt.
+
+**Schritte:**
+1. Der Spieler fängt eine Karte an — sie wird korrekt mit Index 15 angelegt.
+2. Karte eintragen, abgeben, vom Gegner bestätigen lassen.
+3. Das Indoor-Handicap des Spielers lesen.
+
+**Erwartet:** Das Handicap bewegt sich von 15.0 aus, höchstens um 2.0 — also 13.0 bis 17.0.
+**Tatsächlich:** 10.9. Die Korrektur ist weg.
+
+```
+FAIL  TC-44  Die Korrektur des Admins überlebt die nächste bestätigte Karte (SPEC 6)
+      tatsächlich: gespielt wurde auf Index 15 · Indoor danach: 10.9 (Startwert 15)
+```
+
+**Ursache:** `recomputeHandicap()` rechnet nach jeder Bestätigung den ganzen Verlauf neu —
+aus dem Startwert und den bestätigten Runden. Der von Hand gesetzte Wert kommt in dieser
+Rechnung nicht vor; er steht nur in `indoor_handicap`, und genau diese Spalte wird am Ende
+überschrieben. Der manuelle Eintrag im Verlauf (`engine = 'manual'`) bleibt stehen und
+zeigt danach einen Wert, auf den niemand mehr spielt.
+
+**Tragweite:** Der Eingriff des Admins hält genau eine Runde lang. SPEC 6 gibt ihm
+ausdrücklich das Recht einzugreifen — dieses Recht verfällt hier mit der nächsten
+Bestätigung, ohne dass es jemandem gesagt wird.
+
+**Zusammenhang mit BUG-13:** Solange BUG-13 besteht, wirkt die Korrektur zufällig doch, weil
+sie den Startwert mitnimmt und damit in die Rechnung gerät. Wer BUG-13 behebt, ohne BUG-14
+zu bedenken, macht aus einem schiefen Eingriff einen wirkungslosen.
+
+**Vorschlag:** Den manuellen Wert als Teil der Geschichte behandeln, nicht neben ihr:
+`replaySeason()` ab dem letzten manuellen Eintrag auf diesem Wert aufsetzen lassen (die
+Runden davor bleiben, wie sie sind). Alternativ die Korrektur ausdrücklich als „gilt ab
+jetzt“ speichern — in beiden Fällen braucht es einen Unit-Test im Handicap-Motor.
+
+**Status: behoben am 14.11.** Umgesetzt ist der erste Weg, mit einer Zuspitzung: der
+Eingriff setzt den Motor **neu an** — die Runden davor zählen für die Messung nicht mehr
+mit. Die Regel steht in SPEC 6, Einzelheiten in Abschnitt 2f.
+
+---
+
+### BUG-15: Zwei gleichzeitige Bestätigungen schreiben den Verlauf doppelt
+
+**Schwere:** Niedrig
+**Bereich:** Handicap / Gleichzeitigkeit
+
+**Schritte:** Zweimal im selben Moment `POST /api/rounds/<id>/confirm` schicken.
+
+**Erwartet:** Ein Eintrag im Handicap-Verlauf für diese Runde.
+**Tatsächlich:** Zwei. Beide Aufrufe antworten mit 200.
+
+```
+FAIL  TC-65  Eine Runde bewegt das Handicap genau einmal
+      tatsächlich: 2 Einträge
+```
+
+**Ursache:** `recomputeHandicap()` löscht den Verlauf und schreibt ihn neu. Laufen zwei
+Durchgänge ineinander, löscht der zweite, bevor der erste geschrieben hat — und am Ende
+stehen beide Sätze da. Die Funktion ist für sich genommen wiederholbar, aber nicht gegen
+sich selbst.
+
+**Tragweite:** Der *Wert* stimmt: ein anschliessendes vollständiges Neurechnen über
+`/api/admin/recompute` änderte an den Handicaps der beiden Betroffenen nichts. Doppelt ist
+nur die Anzeige des Verlaufs. Am Simulator steht das Handy neben dem Tablet, der Fall ist
+also nicht theoretisch — er tut nur nicht weh.
+
+**Vorschlag:** Den Neurechen-Lauf pro Spieler und Saison serialisieren
+(`SELECT … FOR UPDATE` auf der `season_players`-Zeile oder ein Advisory Lock).
+
+---
+
+### BUG-16: Der Arbeitsstand vom 13. November übersetzt nicht
+
+**Schwere:** Hoch (blockiert die Spielerseite)
+**Bereich:** Build
+**Herkunft:** nicht eingecheckte Änderungen einer **anderen** Sitzung, gespeichert am
+13.11. um 23:31–23:34 — ein angefangener Umbau auf mehrere Ligen. Diese Sitzung hat diese
+Dateien weder geschrieben noch angefasst.
+
+**Schritte:** `npx tsc --noEmit`, oder im Browser eine Spielerseite öffnen.
+
+**Erwartet:** Übersetzt sauber, die Spielerseite zeigt das Profil.
+**Tatsächlich:**
+
+```
+api/players/[id].ts(18,9): error TS2451: Cannot redeclare block-scoped variable 'user'.
+api/players/[id].ts(26,9): error TS2451: Cannot redeclare block-scoped variable 'user'.
+```
+
+Im Browser steht dort, wo das Profil stehen sollte, eine rote Box mit dem Wortlaut des
+Übersetzungsfehlers. Betroffen ist alles, was `/api/players/<id>` braucht: Spielerseite,
+Handicap-Verlauf, Badges, Rundenliste eines Spielers.
+
+**Ursache:** In `api/players/[id].ts` wurde `await requireUser(req)` zu
+`const user = await requireUser(req)`, während acht Zeilen weiter unten schon
+`const user = users[0]` steht.
+
+**Vorschlag:** Gehört der Sitzung, die daran arbeitet. Der Vollständigkeit halber: die
+zweite Zuweisung braucht einen eigenen Namen (`const profil = users[0]`), dann übersetzt
+es wieder.
+
+**Anmerkung zu BUG-11 und BUG-12:** Derselbe Umbau ersetzt `adminSeason()` durch
+`requestSeason()`. Nachgesehen: `seasonsFor()` nimmt alles ausser `archived`, also auch
+`finished` — die Fixes vom 12. November bleiben damit wirksam. Für die Spieler ändert sich
+etwas: sie sehen eine abgeschlossene Saison weiterhin, wenn keine andere läuft. Das ist ein
+Entscheid, kein Fehler, aber er gehört bemerkt.
+
+---
+
+### BUG-17: Ausgeschiedene bleiben in der Tabelle stehen
+
+**Schwere:** Niedrig
+**Bereich:** Tabelle / SPEC-Abweichung
+
+**Schritte:** `PATCH /api/admin/players` mit `{ status: 'withdrawn' }`, dann die Tabelle
+lesen.
+
+**Erwartet (SPEC 1):** „er verschwindet aus Tabelle und Playoff-Seeding“.
+**Tatsächlich:** Er steht weiterhin drin — ans Ende sortiert und als `withdrawn`
+ausgewiesen; die Liga-Ansicht schreibt „· ausgeschieden“ dahinter.
+
+**Im Playoff-Seeding stimmt es:** mit ausgeschiedener Nummer 3 wurden ins Top-4-Bracket
+1, 2, 4 und 5 gesetzt (TC-46 PASS).
+
+**Einschätzung:** Die Umsetzung ist vermutlich die bessere Lösung — die gespielten Runden
+bleiben sichtbar, statt dass jemand mitten in der Saison spurlos verschwindet. Dann gehört
+aber SPEC 1 geändert, nicht der Code. Zu entscheiden ist, welche der beiden Fassungen gilt;
+offen bleiben sollte es nicht.
+
+---
+
 ## 4. Was geprüft wurde und hielt
 
 | ID | Testfall | Ergebnis |
@@ -715,6 +1055,47 @@ gesetzt werden.
 | UI-07 | Playoff-Bracket: „Kurs eintragen“ nur beim Admin, nicht beim Spieler | PASS |
 | UI-08 | Saison abschliessen, archivieren, wieder öffnen | PASS (vorher FAIL — BUG-12) |
 
+Zweiter Durchgang vom 13. November (`qa6` bis `qa9`):
+
+| ID | Was | Ergebnis |
+| --- | --- | --- |
+| TC-33 | Top 4: Bracket fängt im Halbfinal an (1–4, 2–3, Final, Platz 3) | PASS |
+| TC-34 | Die Plätze 5 bis 8 bleiben draussen | PASS |
+| TC-35 | Kampflos setzt nur der Admin (Spieler → 403) | PASS |
+| TC-36 | Kampflos ohne Angabe: der höher gesetzte kommt weiter | PASS |
+| TC-37 | Der Admin schickt kampflos auch den tiefer gesetzten weiter | PASS |
+| TC-38 | Setznummern stehen auch nach einem kampflosen Match | PASS |
+| TC-39 | Kampflos auf einem leeren Match → 400 | PASS |
+| TC-40 | Playoffs ein zweites Mal starten → 409 | PASS |
+| TC-41 | Mehr Playoff-Plätze als Spieler → 400 | PASS |
+| TC-42 | Korrektur in Woche 10 lässt den Startwert stehen | PASS (vorher FAIL — BUG-13) |
+| TC-43 | Der Eingriff steht als `manual` im Verlauf | PASS |
+| TC-44 | Die Korrektur überlebt die nächste bestätigte Karte | PASS (vorher FAIL — BUG-14) |
+| TC-45 | Ausgeschiedene verschwinden aus der Tabelle | **FAIL — BUG-17** |
+| TC-46 | Ausgeschiedene werden nicht ins Playoff gesetzt | PASS |
+| TC-47 | Einen Termin ausschreiben | PASS |
+| TC-48 | Termin in der Vergangenheit → 400 | PASS |
+| TC-49 | Zwei Termine zur selben Zeit → 409 | PASS |
+| TC-50 | Mehr Zusagen als Plätze → 409 ab dem fünften | PASS |
+| TC-51 | Zweimal zusagen zählt einmal | PASS |
+| TC-52 | Fremden Termin absagen → 403 | PASS |
+| TC-53 | Clubhaus: Thema anfangen und antworten | PASS |
+| TC-54 | Beitrag aus lauter Leerzeichen → 400 | PASS |
+| TC-55 | Clubhaus ohne Anmeldung → 401 | PASS |
+| TC-56 | Registrierung mit erfundenem Liga-Code → 400 | PASS |
+| TC-57 | Zweites Konto auf dieselbe E-Mail → 409 | PASS |
+| TC-58 | „Passwort vergessen“ verrät keine Adressen | PASS |
+| TC-59 | Erfundenes Reset-Token → 400 | PASS |
+| TC-60 | Unsinnige IDs quer durch die App | **FAIL — BUG-06** (Spieler, Thema, Match, Saison je 500) |
+| TC-61 | Beitrag mit 50 000 Zeichen → 400 | PASS |
+| TC-62 | Zweimal gleichzeitig dieselbe Karte anfangen | PASS |
+| TC-63 | Zweimal gleichzeitig abgeben | PASS |
+| TC-64 | Zweimal gleichzeitig bestätigen | PASS |
+| TC-65 | Eine Runde bewegt das Handicap genau einmal | **FAIL — BUG-15** |
+| TC-66 | Zwei widersprüchliche Stechen im selben Moment | PASS |
+| UI-09 | Termine, Clubhaus, Profil, Woche bauen sich auf | PASS |
+| UI-10 | Spielerseite | PASS (vorher FAIL — BUG-16) |
+
 Ausserdem grün: die vorhandenen 128 Unit-Tests (`npm test`) und `npm run typecheck`.
 
 Bemerkenswert sauber gelöst: die Fensterprüfung beim Anfangen einer Karte, der Schutz gegen
@@ -726,24 +1107,27 @@ die Lochliste wirklich leert.
 
 ## 5. Was dieser Durchgang nicht abdeckt
 
-- **Playoffs** sind seit dem 12. November durchgespielt (Abschnitte 2c und 2d) — bis auf
-  zwei Punkte: das **kampflose Weiterkommen**, wenn ein Match nicht zustande kommt
-  (`walkover`), und ein Playoff mit **Top 4** statt Top 8. Beim Walkover ist die Setznummer
-  neuerdings auch in den späteren Runden bekannt; dass er den Richtigen weiterschickt, ist
-  damit wahrscheinlicher, aber nicht geprüft.
-- **Terminplaner** (4 Zusagen, Slotdauer, Überlappung, .ics-Export).
-- **Clubhaus** (Themen, Antworten, Reaktionen, Kommentare an der Karte).
+Nach dem Durchgang vom 13. November bleibt offen:
+
 - **Mails** (Brevo war im Test abgeschaltet, `MAIL_IN_DEV=0`): Erinnerung um 06:00,
-  Bestätigungsanfrage, Ablehnung, Passwort zurücksetzen. Auch der Cron-Weg
-  (`api/cron/reminders.ts`, `CRON_SECRET`) ist ungeprüft.
+  Bestätigungsanfrage, Ablehnung, Passwort zurücksetzen. Geprüft ist nur, dass
+  „Passwort vergessen“ nach aussen nichts verrät — ob die Mail ankommt und der Link
+  funktioniert, ist es nicht. Auch der Cron-Weg (`api/cron/reminders.ts`, `CRON_SECRET`)
+  ist ungeprüft.
 - **Badges**, **Scorecard aus dem Foto lesen** (`api/_lib/readScorecard.ts`),
   **GolfCourseAPI**-Abfrage inklusive Tagesbudget.
 - **PWA / Offline**, Installation auf dem Handy.
-- **Gleichzeitigkeit**: zwei Geräte an derselben Karte, zwei Admins an denselben
-  Einstellungen, zweimal dasselbe Abgeben im selben Moment.
-- **Saison 2 / Archiv**, Liga pausieren und Wochen verschieben mit bereits gespielten Wochen.
-- **Nachzügler und Ausgeschiedene** (`joinedWeek`, `status = withdrawn`) in Tabelle und
-  Playoff-Seeding.
+- **Saison 2 / Archiv**: archivieren, Handicaps in die nächste Saison übernehmen, Liga
+  pausieren, Wochen verschieben mit bereits gespielten Wochen.
+- **Nachzügler** (`joinedWeek`): ab Woche X aufgenommen, 0 Punkte für die verpassten
+  Wochen. Ausgeschiedene sind geprüft (TC-45, TC-46).
+- **Der angefangene Umbau auf mehrere Ligen** aus der anderen Sitzung: `?season=`,
+  Mitgliedsprüfung bei fremden Ligen, `api/seasons/join.ts`. Er ist nicht fertig und
+  übersetzt nicht (BUG-16) — geprüft wurde er darum nicht, auch nicht in den Teilen, die
+  schon laufen.
+- **Dauerlast**: zwanzig Spieler, zehn Wochen, gleichzeitig. Die Antwortzeiten in der
+  Entwicklungsumgebung liegen bei ein bis zwei Sekunden pro Abfrage; ob das an Neon, an
+  Vite oder an der Zahl der Einzelabfragen liegt, hat dieser Durchgang nicht untersucht.
 
 ---
 
@@ -760,15 +1144,37 @@ aufgelöst**, BUG-04 mit einer bewussten Regeländerung in SPEC 6.
 siehe Abschnitt 2d, beide mit einer bewussten Regeländerung in SPEC 8: den Kurs trägt im
 Playoff der Admin ein, und die Saison endet erst, wenn der Admin sie abschliesst.
 
-**Reihenfolge der Behebung:** ~~BUG-03 → BUG-01 → BUG-02 → BUG-04 → BUG-05~~ (11.11.) →
-~~BUG-10 → BUG-11 → BUG-12~~ (12.11.) → BUG-07 → BUG-06 → BUG-08 → BUG-09.
+**Jetzt zu beheben, in dieser Reihenfolge:**
 
-**Freigabereife:** Die Grundwege — Konto, Saison, Woche, Kurs, Karte, Bestätigung, Tabelle —
-tragen, und seit dem 12. November auch der Playoff-Weg von der Setzliste bis zum Champion:
-Bracket, Matchplay-Rechnung, Vorgabeschläge, Stechen und Saisonabschluss stimmen. Offen sind
-nur noch die vier kleineren Befunde BUG-06 bis BUG-09 — keiner davon rührt an ein Resultat.
-Grundsaison und Playoffs halte ich damit für spielbar; ungetestet bleibt im Playoff das
-kampflose Weiterkommen und ein Bracket mit Top 4.
+1. **BUG-06** — die 500er bei unsinnigen IDs, jetzt an sechs Stellen belegt. Eine Stelle
+   (`param()` oder ein kleiner Wächter vor jeder Abfrage), und alle sechs sind weg.
+2. **BUG-17** — kein Code, ein Entscheid: SPEC oder Umsetzung.
+3. Danach der Rest: BUG-07, BUG-08, BUG-09, BUG-15.
+
+**Erledigt:** ~~BUG-03 → BUG-01 → BUG-02 → BUG-04 → BUG-05~~ (11.11.) →
+~~BUG-10 → BUG-11 → BUG-12~~ (12.11.) → ~~BUG-16 → BUG-13 → BUG-14~~ (14.11.).
+
+**Freigabereife:** Das Spiel selbst trägt. Konto, Saison, Woche, Kurs, Karte, Bestätigung,
+Tabelle, und der ganze Playoff-Weg von der Setzliste über Matchplay, Vorgabeschläge,
+kampfloses Weiterkommen und Stechen bis zum Champion — alles nachgespielt, Loch für Loch,
+in beiden Bracket-Grössen. Dazu halten Terminplaner, Clubhaus, die Kontowege und, was mich
+am meisten überrascht hat, die Gleichzeitigkeit: zwei Finger auf demselben Knopf erzeugen
+nirgends zwei Wahrheiten.
+
+Seit dem 14. November hält auch der **Handicap-Eingriff des Admins**: er bewegt nur noch,
+was er bewegen soll, und die nächste Karte wirft ihn nicht mehr weg. Damit ist der Weg, auf
+dem die Zahlen entstehen, von Anfang bis Ende geprüft — Startwert, Eichphase, Messung,
+Deckel, Soft Cap, Korrektur von Hand, Playoff-Runden.
+
+Offen ist nur noch Kleinkram: die **500er bei kaputten IDs** (BUG-06 — ärgerlich, ohne
+Folgen fürs Resultat), der doppelte Verlaufseintrag beim Doppelklick (BUG-15), zwei
+Anzeigesachen (BUG-07, BUG-09), der Zähler, der nicht mitgespielt haben muss (BUG-08), und
+ein Entscheid zur Tabelle (BUG-17).
+
+**Mein Urteil: spielbar.** Grundsaison und Playoffs sind durchgespielt, die Rechnungen
+stimmen, und nichts von dem, was noch offen ist, rührt an ein Resultat. Einzige Einschränkung:
+der angefangene Umbau auf mehrere Ligen ist nicht fertig und nicht geprüft — bevor er
+eingecheckt wird, gehört ein eigener Durchgang darüber.
 
 ---
 
@@ -812,4 +1218,20 @@ Unbeteiligten (TC-28) eine frische Saison an. Reihenfolge also:
 ```bash
 node scripts/qa/seed-playoffs8.mjs && node scripts/qa/qa4-playoffs.mjs
 node scripts/qa/qa5-playoff-rest.mjs
+```
+
+Die vier Durchgänge vom 13. November brauchen jeweils einen frischen Seed und laufen in
+ein bis zwei Minuten — sie spielen keine achtzehn Löcher, wo es auch ohne geht:
+
+```bash
+node scripts/qa/seed-playoffs8.mjs && node scripts/qa/qa6-playoffs2.mjs       # kampflos, Top 4
+node scripts/qa/seed-playoffs8.mjs && node scripts/qa/qa7-handicap-admin.mjs  # Eingriffe ins Handicap
+node scripts/qa/seed-playoffs8.mjs && node scripts/qa/qa8-nebenwege.mjs       # Termine, Clubhaus, Konten
+node scripts/qa/seed-playoffs8.mjs && node scripts/qa/qa9-gleichzeitig.mjs    # zwei Finger, ein Knopf
+```
+
+Die alte Regression läuft jetzt ebenfalls in der getrennten Datenbank:
+
+```bash
+node scripts/seed-test.mjs .env.qa && QA_BASE=http://localhost:5183 node scripts/qa/qa1.mjs
 ```

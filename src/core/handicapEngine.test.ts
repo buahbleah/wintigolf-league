@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   conguDelta,
+  finalIndex,
   indexForWeek,
   indexFromDifferentials,
   indexToPlay,
@@ -294,5 +295,57 @@ describe('Welches Handicap in welcher Woche gilt', () => {
       const current = before.length ? before[before.length - 1].after : null
       expect(indexForWeek(12.3, steps, week, whs)).toBe(indexToPlay(12.3, current, week, whs))
     }
+  })
+})
+
+describe('Ein Eingriff des Admins', () => {
+  /* Zehn Runden, die klar auf ein tiefes Handicap zeigen. */
+  const zehn = rounds(
+    [...Array(10)].map((_, i) => ({ week: i + 1, points: 36, diff: 8 })),
+  )
+
+  it('setzt das Handicap ab der nächsten Runde auf den gesetzten Wert', () => {
+    const ohne = replaySeason(10, zehn, whs)
+    const gemessen = ohne[ohne.length - 1].after
+
+    const mit = replaySeason(10, zehn, whs, { value: 15, afterRounds: 10 })
+    // Die zehn Runden davor rechnen gleich — der Eingriff kam danach.
+    expect(mit.map((s) => s.after)).toEqual(ohne.map((s) => s.after))
+    expect(finalIndex(10, mit, { value: 15, afterRounds: 10 })).toBe(15)
+    expect(gemessen).not.toBe(15)
+  })
+
+  it('lässt den gesetzten Wert stehen, bis wieder drei Runden beisammen sind', () => {
+    const elf = [...zehn, { weekNumber: 11, points: 36, differential: 8 }]
+    const steps = replaySeason(10, elf, whs, { value: 15, afterRounds: 10 })
+    // Die elfte Runde ist nach dem Eingriff die erste: zu wenig zum Messen.
+    expect(steps[10].before).toBe(15)
+    expect(steps[10].after).toBe(15)
+    expect(steps[10].reason).toContain('zu wenige Runden')
+  })
+
+  it('misst nach drei neuen Runden wieder selber — ohne die alten', () => {
+    const dreizehn = [
+      ...zehn,
+      { weekNumber: 11, points: 20, differential: 26 },
+      { weekNumber: 12, points: 20, differential: 26 },
+      { weekNumber: 13, points: 20, differential: 26 },
+    ]
+    const steps = replaySeason(10, dreizehn, whs, { value: 15, afterRounds: 10 })
+    /* Nur die drei neuen Differentials zählen: 26 − 2.0 = 24, gedeckelt auf
+       +2.0 pro Runde. Die alten Achter dürfen nicht mehr mitreden. */
+    expect(steps[12].after).toBe(17)
+    expect(steps[12].reason).toContain('gedeckelt')
+  })
+
+  it('wirkt auch, wenn er vor allen Runden steht', () => {
+    const steps = replaySeason(10, zehn, whs, { value: 20, afterRounds: 0 })
+    expect(steps[0].before).toBe(20)
+  })
+
+  it('ändert ohne Eingriff nichts am bisherigen Verlauf', () => {
+    expect(replaySeason(10, zehn, whs, null).map((s) => s.after)).toEqual(
+      replaySeason(10, zehn, whs).map((s) => s.after),
+    )
   })
 })

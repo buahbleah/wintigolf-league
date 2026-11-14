@@ -2,7 +2,7 @@ import { sql } from './db.js'
 import { courseCard } from './rounds.js'
 import { settingsOf, type SeasonRow } from './season.js'
 import { scoreRound, scoreDifferential } from '../../src/core/scoring.js'
-import { replaySeason, type HandicapRound } from '../../src/core/handicapEngine.js'
+import { finalIndex, replaySeason, type HandicapRound } from '../../src/core/handicapEngine.js'
 
 /**
  * Das Indoor-Handicap eines Spielers neu rechnen.
@@ -35,12 +35,34 @@ export async function recomputeHandicap(
      Tabelle vorläufig mit, fürs Handicap aber nicht — dort wäre eine spätere
      Ablehnung sonst nicht mehr einzufangen. */
   const rounds = (await sql`
-    SELECT r.id, r.course_id, r.handicap_index, w.number AS week_number
+    SELECT r.id, r.course_id, r.handicap_index, w.number AS week_number,
+           coalesce(r.confirmed_at, r.created_at) AS counted_at
     FROM rounds r
     JOIN weeks w ON w.id = r.week_id
     WHERE r.season_id = ${season.id} AND r.user_id = ${userId} AND r.status = 'confirmed'
     ORDER BY w.number, r.created_at
   `) as any[]
+
+  /**
+   * Hat der Admin eingegriffen, setzt sein Wert den Motor neu an — ab der
+   * Runde, die nach dem Eingriff bestätigt wurde. Ohne das wäre die Korrektur
+   * nach der nächsten Bestätigung wieder weg: diese Funktion schreibt am Ende
+   * `indoor_handicap`, und in die Rechnung ging der gesetzte Wert nie ein.
+   */
+  const manual = (await sql`
+    SELECT after_value, created_at FROM handicap_events
+    WHERE season_id = ${season.id} AND user_id = ${userId} AND engine = 'manual'
+    ORDER BY created_at DESC, ordinal DESC
+    LIMIT 1
+  `) as any[]
+  const correction = manual[0]
+    ? {
+        value: Number(manual[0].after_value),
+        afterRounds: rounds.filter(
+          (r) => new Date(r.counted_at).getTime() <= new Date(manual[0].created_at).getTime(),
+        ).length,
+      }
+    : null
 
   const cards = new Map<string, Awaited<ReturnType<typeof courseCard>>>()
   const history: HandicapRound[] = []
@@ -63,8 +85,8 @@ export async function recomputeHandicap(
     })
   }
 
-  const steps = replaySeason(starting, history, settings)
-  const after = steps.length ? steps[steps.length - 1].after : starting
+  const steps = replaySeason(starting, history, settings, correction)
+  const after = finalIndex(starting, steps, correction)
 
   await sql`
     UPDATE season_players SET indoor_handicap = ${after}

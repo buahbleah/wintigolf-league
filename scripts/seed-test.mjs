@@ -8,17 +8,13 @@
  */
 import { randomBytes, scryptSync } from 'node:crypto'
 import { neon } from '@neondatabase/serverless'
-import dotenv from 'dotenv'
+import { testDatabaseUrl } from './testDb.mjs'
 
-dotenv.config({ path: '.env.test' })
-
-const url = process.env.DATABASE_URL
-if (!url || !url.includes('wintigolf_test')) {
-  console.error('Zeigt nicht auf die Testdatenbank. Erst `npm run db:test` laufen lassen.')
-  process.exit(1)
-}
-
-const sql = neon(url)
+/* Die Adresse kommt durch dieselbe Schleuse wie bei den anderen Seed-Skripten
+   — eine Stelle, die über die Liga-Datenbank wacht, nicht vier. Mit einem
+   Argument lässt sich eine andere Testdatenbank ansprechen:
+   `node scripts/seed-test.mjs .env.qa`. */
+const sql = neon(testDatabaseUrl(process.argv[2] ?? '.env.test'))
 const salt = randomBytes(16)
 const pw = `scrypt$${salt.toString('hex')}$${scryptSync('testlauf-2026', salt, 64).toString('hex')}`
 
