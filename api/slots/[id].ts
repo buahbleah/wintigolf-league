@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { sql } from '../_lib/db.js'
 import { body, handler, HttpError, json, param } from '../_lib/http.js'
 import { requireUser } from '../_lib/auth.js'
-import { requestSeason, settingsOf } from '../_lib/season.js'
+import { requireMember, seasonById, settingsOf } from '../_lib/season.js'
 import { gapAfter } from './index.js'
 import { notify } from '../_lib/notify.js'
 
@@ -16,18 +16,27 @@ import { notify } from '../_lib/notify.js'
  */
 export default handler(['POST', 'PATCH', 'DELETE'], async (req: VercelRequest, res: VercelResponse) => {
   const user = await requireUser(req)
-  const season = await requestSeason(req, user)
-  if (!season) throw new HttpError(400, 'Es läuft keine Saison.')
-  const settings = settingsOf(season)
   const slotId = param(req, 'id')
 
+  /*
+   * Die Liga kommt aus dem Termin, nicht aus der gerade gewählten.
+   *
+   * Der Kalender zeigt alle Ligen nebeneinander; wer dort auf «Bin dabei»
+   * drückt, hat vielleicht eine andere Liga im Umschalter stehen. Entscheidend
+   * ist, zu welcher Liga der Termin gehört — daraus folgt, wer zusagen darf
+   * und welche Einstellungen gelten (Plätze pro Termin, Stunden pro Person).
+   */
   const slots = (await sql`
-    SELECT id, created_by, starts_at, duration_min, duration_manual, cancelled_at
-    FROM slots WHERE id = ${slotId} AND season_id = ${season.id}
+    SELECT id, season_id, created_by, starts_at, duration_min, duration_manual, cancelled_at
+    FROM slots WHERE id = ${slotId}
   `) as any[]
   if (!slots[0]) throw new HttpError(404, 'Diesen Termin gibt es nicht.')
   const slot = slots[0]
   if (slot.cancelled_at) throw new HttpError(409, 'Dieser Termin ist abgesagt.')
+
+  const season = await seasonById(slot.season_id)
+  const settings = settingsOf(season)
+  if (user.role !== 'admin') await requireMember(season.id, user.id)
 
   if (req.method === 'DELETE') {
     if (slot.created_by !== user.id && user.role !== 'admin') {
@@ -56,7 +65,7 @@ export default handler(['POST', 'PATCH', 'DELETE'], async (req: VercelRequest, r
     if (!Number.isFinite(minutes) || minutes < 30 || minutes > 600) {
       throw new HttpError(400, 'Die Dauer muss zwischen 30 Minuten und zehn Stunden liegen.')
     }
-    const gap = await gapAfter(season.id, slotId, new Date(slot.starts_at))
+    const gap = await gapAfter(slotId, new Date(slot.starts_at))
     if (minutes > gap) {
       throw new HttpError(409, 'So lange ist der Simulator danach nicht mehr frei.')
     }
@@ -71,7 +80,7 @@ export default handler(['POST', 'PATCH', 'DELETE'], async (req: VercelRequest, r
 
   if (input.leave === true) {
     await sql`DELETE FROM slot_signups WHERE slot_id = ${slotId} AND user_id = ${user.id}`
-    await resize(season.id, slot, settings.hoursPerPlayer, settings.minSlotHours)
+    await resize(slot, settings.hoursPerPlayer, settings.minSlotHours)
     json(res, 200, { ok: true })
     return
   }
@@ -87,7 +96,7 @@ export default handler(['POST', 'PATCH', 'DELETE'], async (req: VercelRequest, r
     INSERT INTO slot_signups (slot_id, user_id) VALUES (${slotId}, ${user.id})
     ON CONFLICT DO NOTHING
   `
-  await resize(season.id, slot, settings.hoursPerPlayer, settings.minSlotHours)
+  await resize(slot, settings.hoursPerPlayer, settings.minSlotHours)
 
   if (slot.created_by !== user.id) {
     await notify({
@@ -106,7 +115,6 @@ export default handler(['POST', 'PATCH', 'DELETE'], async (req: VercelRequest, r
  * Termin hinaus und nie, wenn sie von Hand gesetzt wurde.
  */
 async function resize(
-  seasonId: string,
   slot: { id: string; starts_at: string; duration_manual: boolean },
   hoursPerPlayer: number,
   minHours: number,
@@ -116,6 +124,8 @@ async function resize(
     SELECT count(*)::int AS n FROM slot_signups WHERE slot_id = ${slot.id}
   `) as any[]
   const needed = Math.round(Math.max(minHours, hoursPerPlayer * Math.max(1, count[0].n)) * 60)
-  const gap = await gapAfter(seasonId, slot.id, new Date(slot.starts_at))
+  /* Der nächste Termin kann aus einer anderen Liga sein — gewachsen wird nur
+     bis dorthin, sonst überlappt eine späte Zusage einen fremden Flight. */
+  const gap = await gapAfter(slot.id, new Date(slot.starts_at))
   await sql`UPDATE slots SET duration_min = ${Math.min(needed, gap)} WHERE id = ${slot.id}`
 }

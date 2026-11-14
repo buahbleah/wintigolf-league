@@ -120,6 +120,17 @@ Beim Eröffnen einer Liga entscheidest du zweierlei:
 Wer schon ein Konto hat, tritt einer weiteren Liga im Profil mit ihrem Code bei
 (`POST /api/seasons/join`) — kein zweites Konto, kein zweites Handicap.
 
+**Die Termine bleiben an einem Ort.** Es gibt einen Simulator, also einen
+Kalender: unter *Termine* steht alles, was ansteht, quer über die Ligen. Ein
+Termin gehört einer Liga — sie entscheidet, wer zusagen darf, zu welcher Woche
+er zählt und welche Einstellungen gelten —, aber er belegt das eine Gerät. Beim
+Ausschreiben wählst du die Liga, und die Belegungsprüfung fragt nicht danach:
+`ensureFree` und `gapAfter` sehen alle Termine. Vorher filterten beide nach
+`season_id`, was bei einer Liga nie auffiel und bei zweien zwei Flights zur
+selben Zeit durchgelassen hätte. Von einer fremden Liga siehst du die belegte
+Zeit und den Liganamen, aber keine Namen: dass das Gerät besetzt ist, geht alle
+an, wer dort spielt nicht.
+
 ## Ausprobieren, ohne etwas kaputtzumachen
 
 Die Liga läuft auf einer echten Datenbank mit echten Konten. Zum Ausprobieren

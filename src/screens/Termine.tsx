@@ -7,12 +7,17 @@ import { initials } from '@/screens/Profile'
 
 interface Slot {
   id: string
+  seasonId: string
+  seasonName: string
+  /** Ob ich in der Liga dieses Termins mitspiele — sonst sehe ich nur, dass er belegt ist. */
+  canJoin: boolean
   startsAt: string
   durationMin: number
   note: string | null
   createdBy: string
-  createdByName: string
+  createdByName: string | null
   weekNumber: number | null
+  taken: number
   players: { id: string; name: string; avatarUrl: string | null }[]
 }
 
@@ -23,13 +28,23 @@ interface Slot {
  * Flight. Die Dauer wächst mit den Zusagen, weil zu viert nun einmal länger
  * gespielt wird als zu zweit, und zwei Termine können sich nicht überschneiden:
  * es gibt einen Simulator.
+ *
+ * Darum steht hier **ein** Kalender, auch wenn mehrere Ligen laufen. Jeder
+ * Termin trägt seine Liga, und ausgeschrieben wird für eine bestimmte. Was in
+ * einer fremden Liga liegt, erscheint als belegte Zeit ohne Namen: dass das
+ * Gerät besetzt ist, geht jeden an, wer dort spielt nicht.
  */
 export function Termine({ data }: { data: LeagueData }) {
-  const { state } = useSession()
+  const { state, seasons, seasonId } = useSession()
   const me = state.user!
   const settings = data.season?.settings
 
+  /* Ausschreiben kann man nur in einer Liga, in der man selbst mitspielt und
+     die noch läuft — in eine abgeschlossene Saison lädt niemand mehr ein. */
+  const meine = seasons.filter((s) => s.playing !== false && s.status !== 'finished')
+
   const [slots, setSlots] = useState<Slot[] | null>(null)
+  const [liga, setLiga] = useState(seasonId ?? '')
   const [date, setDate] = useState(zurichIsoDate(new Date()))
   const [time, setTime] = useState('19:00')
   const [note, setNote] = useState('')
@@ -50,13 +65,24 @@ export function Termine({ data }: { data: LeagueData }) {
     void load()
   }, [])
 
+  /* Wechselt jemand oben die Liga, soll das Formular ihr folgen. */
+  useEffect(() => {
+    if (seasonId && meine.some((s) => s.id === seasonId)) setLiga(seasonId)
+    else if (!liga && meine[0]) setLiga(meine[0].id)
+  }, [seasonId, seasons])
+
   async function create() {
     setBusy('create')
     setError(null)
     try {
       // Die Eingabe ist Ortszeit; der Server bekommt den echten Zeitpunkt.
       const startsAt = new Date(`${date}T${time}:00`)
-      await api.post('/api/slots', { startsAt: startsAt.toISOString(), note: note || undefined })
+      /* Die Liga steht im Pfad, nicht in der Voreinstellung: hier lässt sich
+         ein Termin auch für die andere Liga ausschreiben. */
+      await api.post(`/api/slots?season=${encodeURIComponent(liga)}`, {
+        startsAt: startsAt.toISOString(),
+        note: note || undefined,
+      })
       setNote('')
       setOpen(false)
       await load()
@@ -96,6 +122,21 @@ export function Termine({ data }: { data: LeagueData }) {
           <div className="card-title">
             <h3>Termin ausschreiben</h3>
           </div>
+          {meine.length > 1 && (
+            <div className="field">
+              <label htmlFor="sliga">Für welche Liga?</label>
+              <select id="sliga" value={liga} onChange={(e) => setLiga(e.target.value)}>
+                {meine.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+              <span className="hint">
+                Zusagen dürfen die Spieler dieser Liga. Der Simulator ist für alle derselbe.
+              </span>
+            </div>
+          )}
           <div className="pair">
             <div className="field">
               <label htmlFor="sdate">Tag</label>
@@ -143,8 +184,12 @@ export function Termine({ data }: { data: LeagueData }) {
       ) : (
         <div className="stack stack--tight">
           {slots.map((slot) => {
-            const mine = slot.players.some((p) => p.id === me.id)
-            const full = settings ? slot.players.length >= settings.maxPlayersPerSlot : false
+            const dabei = slot.players.some((p) => p.id === me.id)
+            /* Ein Termin einer Liga, in der ich nicht mitspiele: belegte Zeit,
+               sonst nichts. */
+            const fremd = !slot.canJoin
+            const max = slot.seasonId === data.season?.id ? settings?.maxPlayersPerSlot : undefined
+            const full = max !== undefined && slot.taken >= max
             const ends = new Date(new Date(slot.startsAt).getTime() + slot.durationMin * 60_000)
             return (
               <div className="card slot" key={slot.id}>
@@ -155,58 +200,84 @@ export function Termine({ data }: { data: LeagueData }) {
                       bis {formatDateTime(ends).split(' ')[1]} · {Math.round(slot.durationMin / 60)} h
                       {slot.weekNumber ? ` · Woche ${slot.weekNumber}` : ''}
                     </span>
+                    {/* Bei einem fremden Termin immer, denn sonst steht da eine
+                        belegte Zeit ohne Grund; sonst nur, wenn mehrere Ligen
+                        laufen und die Zuordnung nicht von selbst klar ist. */}
+                    {(fremd || seasons.length > 1) && (
+                      <span className="muted small">{slot.seasonName}</span>
+                    )}
                   </div>
-                  <span className={mine ? 'chip chip--green' : full ? 'chip chip--amber' : 'chip'}>
-                    {slot.players.length}/{settings?.maxPlayersPerSlot ?? 4}
-                    {full && !mine ? ' voll' : ''}
+                  <span
+                    className={
+                      fremd
+                        ? 'chip'
+                        : dabei
+                          ? 'chip chip--green'
+                          : full
+                            ? 'chip chip--amber'
+                            : 'chip'
+                    }
+                  >
+                    {fremd ? 'belegt' : `${slot.taken}${max ? '/' + max : ''}${full && !dabei ? ' voll' : ''}`}
                   </span>
                 </div>
 
                 {slot.note && <p className="muted small">{slot.note}</p>}
 
-                <div className="slot-players">
-                  {slot.players.map((player) => (
-                    <span className="avatar" key={player.id} title={player.name}>
-                      {player.avatarUrl ? (
-                        <img src={player.avatarUrl} alt="" />
-                      ) : (
-                        initials(player.name)
-                      )}
-                    </span>
-                  ))}
-                  {slot.players.length === 0 && <span className="muted small">noch niemand</span>}
-                </div>
+                {fremd ? (
+                  <p className="muted small">
+                    Termin einer anderen Liga — der Simulator ist in dieser Zeit besetzt.
+                  </p>
+                ) : (
+                  <div className="slot-players">
+                    {slot.players.map((player) => (
+                      <span className="avatar" key={player.id} title={player.name}>
+                        {player.avatarUrl ? (
+                          <img src={player.avatarUrl} alt="" />
+                        ) : (
+                          initials(player.name)
+                        )}
+                      </span>
+                    ))}
+                    {slot.players.length === 0 && <span className="muted small">noch niemand</span>}
+                  </div>
+                )}
 
                 <div className="slot-foot">
-                  {mine ? (
-                    <button
-                      className="btn btn--quiet"
-                      onClick={() => act(slot, { leave: true })}
-                      disabled={busy === slot.id}
-                    >
-                      Absagen
-                    </button>
-                  ) : (
-                    <button
-                      className="btn btn--ghost"
-                      onClick={() => act(slot, { join: true })}
-                      disabled={busy === slot.id || full}
-                    >
-                      {full ? 'Voll' : 'Bin dabei'}
-                    </button>
-                  )}
+                  {!fremd &&
+                    (dabei ? (
+                      <button
+                        className="btn btn--quiet"
+                        onClick={() => act(slot, { leave: true })}
+                        disabled={busy === slot.id}
+                      >
+                        Absagen
+                      </button>
+                    ) : (
+                      <button
+                        className="btn btn--ghost"
+                        onClick={() => act(slot, { join: true })}
+                        disabled={busy === slot.id || full}
+                      >
+                        {full ? 'Voll' : 'Bin dabei'}
+                      </button>
+                    ))}
 
-                  <a
-                    className="btn btn--quiet"
-                    href={calendarLink(slot, ends)}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Google Kalender
-                  </a>
-                  <button className="btn btn--quiet" onClick={() => downloadIcs(slot, ends)}>
-                    .ics
-                  </button>
+                  {!fremd && (
+                    <>
+                      <a
+                        className="btn btn--quiet"
+                        href={calendarLink(slot, ends)}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Google Kalender
+                      </a>
+                      <button className="btn btn--quiet" onClick={() => downloadIcs(slot, ends)}>
+                        .ics
+                      </button>
+                    </>
+                  )}
 
                   {(slot.createdBy === me.id || me.role === 'admin') && (
                     <button
@@ -232,8 +303,10 @@ function stamp(date: Date): string {
   return date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
 }
 
+/* Im fremden Kalender steht nachher nur dieser Titel — da gehört die Liga
+   hinein, sonst heissen zwei Einträge gleich. */
 function title(slot: Slot): string {
-  return slot.weekNumber ? `Wintigolf Woche ${slot.weekNumber}` : 'Wintigolf League'
+  return slot.weekNumber ? `${slot.seasonName} · Woche ${slot.weekNumber}` : slot.seasonName
 }
 
 /** Ein Klick, und der Termin steht im Google-Kalender. */
