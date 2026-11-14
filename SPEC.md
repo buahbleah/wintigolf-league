@@ -113,6 +113,13 @@ das gespielt wird).
 - Das Indoor-Handicap startet bei **50 % des Outdoor-Handicaps**.
 - Bearbeitbar ist es, bis die **erste Runde der Saison startet**. Danach
   ändert es nur noch das System; der Admin kann eingreifen, sichtbar markiert.
+- **Der Startwert** — der Wert, mit dem jemand in die Saison geht — bleibt für
+  den Admin änderbar, **solange für diese Person keine Karte angefangen ist**.
+  Das gilt pro Person, nicht pro Liga: ein Nachzügler oder ein Tippfehler lässt
+  sich auch in Woche 7 noch richtigstellen, solange der Mensch noch nicht
+  gespielt hat. Mit der ersten angefangenen Karte steht er fest, denn jede
+  Runde hält ihr eigenes Handicap, und in der Eichphase wird auf dem Startwert
+  gespielt.
 - **Ein Eingriff des Admins setzt den Motor neu an.** Ab der nächsten Runde
   gilt der gesetzte Wert; die Runden davor bleiben im Verlauf stehen, zählen
   für die Messung aber nicht mehr mit. Der Motor misst wieder selber, sobald
@@ -226,8 +233,13 @@ Zahlenwerte. Eine Umschaltung wirkt nur auf künftige Runden.
 - **Admin** darf: Saison und Wochen anlegen und verschieben, Liga pausieren,
   Kurse zuteilen und korrigieren, Karten bestätigen und korrigieren,
   Handicaps setzen, Einzelrunden freigeben, Spieler ausschliessen, alle
-  Einstellungen ändern, weitere Admins ernennen, die Saison abschliessen und
-  archivieren.
+  Einstellungen ändern, die Saison abschliessen und archivieren.
+- **Superadmin** ist `phil.hug@gmail.com`. Er darf alles, was ein Admin darf,
+  und als Einziger **Admins ernennen und ihnen die Rechte wieder nehmen**. Das
+  ist der ganze Unterschied. Er ist immer auch Admin, ohne dass ihn jemand dazu
+  machen müsste, und niemand kann ihm die Rechte entziehen. Die Adresse steht
+  im Code (`api/_lib/auth.ts`), nicht als Rolle in der Datenbank — eine Rolle,
+  die Rollen vergibt, könnte sich sonst jeder Admin selber geben.
 - Was der Admin darf, hört **nicht** mit dem Final auf. In einer
   abgeschlossenen Saison kommt er weiterhin an Matches, Karten und Handicaps;
   für die Spieler ist dort Schluss.

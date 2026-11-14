@@ -37,6 +37,21 @@ export async function verifyPassword(password: string, stored: string): Promise<
 
 /* --------------------------------------------------------------- Sitzungen */
 
+/**
+ * Der Superadmin.
+ *
+ * Er ist ein Admin wie jeder andere — mit einem einzigen Unterschied: nur er
+ * ernennt Admins und nimmt die Rechte wieder weg. Darum steht er hier als
+ * Adresse und nicht als Rolle in der Datenbank: eine Rolle, die Rollen vergibt,
+ * kann sich jemand selbst geben, sobald er einmal Admin ist. Diese Zeile kann
+ * nur ändern, wer den Code ändern darf.
+ */
+export const SUPERADMIN_EMAIL = 'phil.hug@gmail.com'
+
+export function isSuperadminEmail(email: string | null | undefined): boolean {
+  return String(email ?? '').trim().toLowerCase() === SUPERADMIN_EMAIL
+}
+
 export interface SessionUser {
   id: string
   email: string
@@ -46,6 +61,8 @@ export interface SessionUser {
   avatarUrl: string | null
   colorIndex: number
   clubDistances: Record<string, number>
+  /** Darf Admins ernennen. Sonst nichts — siehe SUPERADMIN_EMAIL. */
+  isSuperadmin: boolean
 }
 
 function parseCookies(header: string | undefined): Record<string, string> {
@@ -84,11 +101,15 @@ export async function destroySession(req: VercelRequest, res: VercelResponse): P
 
 /** Eine Zeile aus `users` in die Form, die die App kennt. */
 export function publicUser(row: any): SessionUser {
+  /* Der Superadmin ist immer auch Admin — sonst hinge seine Verwaltung davon
+     ab, dass ihn vorher jemand ernannt hat, und er ist ja der, der ernennt. */
+  const superadmin = isSuperadminEmail(row.email)
   return {
     id: row.id,
     email: row.email,
     name: row.name,
-    role: row.role,
+    role: superadmin ? 'admin' : row.role,
+    isSuperadmin: superadmin,
     outdoorHandicap: row.outdoor_handicap === null ? null : Number(row.outdoor_handicap),
     avatarUrl: row.avatar_url ?? null,
     colorIndex: row.color_index,

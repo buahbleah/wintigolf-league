@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, ApiError } from '@/net/api'
 import { navigate } from '@/state/router'
 import { initials } from '@/screens/Profile'
+import { useUser } from '@/state/session'
 import type { Season } from '@/state/league'
 
 interface AdminPlayer {
@@ -16,6 +17,9 @@ interface AdminPlayer {
   joinedWeek: number | null
   status: 'active' | 'withdrawn' | 'none'
   rounds: number
+  /** Sobald eine Karte angefangen ist, steht der Startwert fest. */
+  startingLocked: boolean
+  isSuperadmin: boolean
   isMe: boolean
 }
 
@@ -27,12 +31,14 @@ interface AdminPlayer {
  * eine Einzelrunde freigeben. Alles andere regelt die Liga von selbst.
  */
 export function PlayersScreen({ season, onChange }: { season: Season | null; onChange: () => void }) {
+  const me = useUser()
   const [players, setPlayers] = useState<AdminPlayer[] | null>(null)
   const [seasonStarted, setSeasonStarted] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
+  const [field, setField] = useState<'indoorHandicap' | 'startingHandicap'>('indoorHandicap')
   const [value, setValue] = useState('')
 
   const load = useCallback(async () => {
@@ -102,7 +108,11 @@ export function PlayersScreen({ season, onChange }: { season: Season | null; onC
                   </strong>
                   <span className="muted small">{player.email}</span>
                 </span>
-                {player.role === 'admin' && <span className="chip chip--green">Admin</span>}
+                {player.isSuperadmin ? (
+                  <span className="chip chip--green">Superadmin</span>
+                ) : (
+                  player.role === 'admin' && <span className="chip chip--green">Admin</span>
+                )}
                 {player.status === 'withdrawn' && <span className="chip chip--red">raus</span>}
                 {player.status === 'none' && <span className="chip chip--amber">nicht dabei</span>}
               </div>
@@ -134,7 +144,7 @@ export function PlayersScreen({ season, onChange }: { season: Season | null; onC
                     value={value}
                     onChange={(e) => setValue(e.target.value.replace(',', '.'))}
                     inputMode="decimal"
-                    placeholder="Indoor-Handicap"
+                    placeholder={field === 'startingHandicap' ? 'Start-Handicap' : 'Indoor-Handicap'}
                     style={{
                       flex: 1,
                       minHeight: 44,
@@ -148,7 +158,11 @@ export function PlayersScreen({ season, onChange }: { season: Season | null; onC
                     className="btn btn--primary"
                     disabled={busy === player.id}
                     onClick={async () => {
-                      await patch(player, { indoorHandicap: value }, 'Handicap gesetzt.')
+                      await patch(
+                        player,
+                        { [field]: value },
+                        field === 'startingHandicap' ? 'Startwert gesetzt.' : 'Handicap gesetzt.',
+                      )
                       setEditing(null)
                     }}
                   >
@@ -172,6 +186,7 @@ export function PlayersScreen({ season, onChange }: { season: Season | null; onC
                       className="btn btn--quiet"
                       onClick={() => {
                         setEditing(player.id)
+                        setField('indoorHandicap')
                         setValue(player.indoorHandicap?.toFixed(1) ?? '')
                       }}
                     >
@@ -179,7 +194,21 @@ export function PlayersScreen({ season, onChange }: { season: Season | null; onC
                     </button>
                   )}
 
-                  {player.role === 'member' ? (
+                  {/* Der Startwert, solange noch keine Karte angefangen ist. */}
+                  {player.status !== 'none' && !player.startingLocked && (
+                    <button
+                      className="btn btn--quiet"
+                      onClick={() => {
+                        setEditing(player.id)
+                        setField('startingHandicap')
+                        setValue(player.startingHandicap?.toFixed(1) ?? '')
+                      }}
+                    >
+                      Startwert
+                    </button>
+                  )}
+
+                  {!me.isSuperadmin ? null : player.role === 'member' ? (
                     <button
                       className="btn btn--quiet"
                       disabled={busy === player.id}

@@ -5,6 +5,8 @@ export interface User {
   email: string
   name: string
   role: 'admin' | 'member'
+  /** Darf Admins ernennen — der einzige Unterschied zum Admin. */
+  isSuperadmin: boolean
   outdoorHandicap: number | null
   avatarUrl: string | null
   colorIndex: number

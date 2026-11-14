@@ -14,8 +14,8 @@ getrennten Testdatenbank `wintigolf_test` (aus `scripts/make-test-db.mjs` + `scr
 
 | | |
 | --- | --- |
-| Ausgeführte Testfälle | 78 (Grundsaison 20 · Playoffs 24 · Termine/Clubhaus/Konten 15 · Gleichzeitigkeit 5 · Oberfläche 12 · Handicap 2) |
-| Bestanden | 68 |
+| Ausgeführte Testfälle | 86 (Grundsaison 20 · Playoffs 24 · Termine/Clubhaus/Konten 15 · Rollen und Startwert 8 · Gleichzeitigkeit 5 · Oberfläche 12 · Handicap 2) |
+| Bestanden | 76 |
 | Fehlgeschlagen | 10 |
 | Blockiert | 0 |
 | Bestätigte Fehler | 17 (davon 11 behoben, siehe 2b, 2d und 2f) |
@@ -379,6 +379,45 @@ Eingriff ändert sich am bisherigen Verlauf nichts.
 **BUG-16** hat sich am selben Morgen erledigt: die Sitzung, die den Umbau auf mehrere Ligen
 macht, hat die doppelte Deklaration repariert. `tsc --noEmit` ist wieder sauber. Der Umbau
 selbst ist weiterhin nicht fertig und ungeprüft.
+
+---
+
+## 2g. Nachtrag vom 14. November: Superadmin und Startwert
+
+Zwei Änderungen auf Wunsch, keine Fehlerbehebungen — hier festgehalten, weil sie an
+Rechten und am Handicap drehen und damit an den zwei empfindlichsten Stellen der App.
+
+**Der Startwert ist länger änderbar.** Bisher fror er mit dem Saisonstart ein. Neu zählt
+nicht die Liga, sondern die Person: der Admin kann ihn setzen, **solange für diesen
+Menschen keine Karte angefangen ist** — auch in Woche 7, wenn jemand erst dann dazustösst.
+Mit der ersten angefangenen Karte steht er fest, denn jede Runde hält ihr eigenes Handicap,
+und in der Eichphase wird auf dem Startwert gespielt. Das Indoor-Handicap bleibt davon
+unberührt und weiterhin jederzeit setzbar.
+
+**Superadmin.** `phil.hug@gmail.com` darf als Einziger Admins ernennen und ihnen die
+Rechte wieder nehmen. Sonst ist er ein Admin wie jeder andere. Die Adresse steht im Code
+(`api/_lib/auth.ts`), nicht als Rolle in der Datenbank — eine Rolle, die Rollen vergibt,
+könnte sich sonst jeder Admin selber geben. Er ist immer auch Admin, ohne dass ihn jemand
+dazu machen müsste, und niemand kann ihm die Rechte entziehen, er selbst eingeschlossen.
+Beides steht in SPEC 6 und SPEC 9.
+
+Geprüft mit `qa10-rollen.mjs`, **8 PASS / 0 FAIL**:
+
+```
+PASS  TC-67  frisch registriert: Rolle admin, isSuperadmin true
+PASS  TC-68  gewöhnlicher Admin ernennt: 403 «Admins ernennt nur der Superadmin.»
+PASS  TC-69  Superadmin ernennt: 200, Rolle admin
+PASS  TC-70  Superadmin entzieht: 200, Rolle member
+PASS  TC-71  Superadmin sich selbst entziehen: 400, bleibt Admin
+PASS  TC-72  Startwert ohne Karte: 200, Start und Indoor auf 18.5
+PASS  TC-73  Startwert mit angefangener Karte: 409, Wert bleibt
+PASS  TC-74  Indoor-Handicap danach: 200, Startwert unverändert
+```
+
+In der Oberfläche nachgesehen: der Superadmin trägt einen eigenen Chip und sieht die
+Rollenknöpfe, ein gewöhnlicher Admin sieht keinen einzigen davon. «Startwert» steht nur bei
+Leuten ohne angefangene Karte. Dass die Liste anbot, den Superadmin zum Admin zu machen,
+fiel dabei auf und ist behoben.
 
 ---
 
@@ -1093,6 +1132,14 @@ Zweiter Durchgang vom 13. November (`qa6` bis `qa9`):
 | TC-64 | Zweimal gleichzeitig bestätigen | PASS |
 | TC-65 | Eine Runde bewegt das Handicap genau einmal | **FAIL — BUG-15** |
 | TC-66 | Zwei widersprüchliche Stechen im selben Moment | PASS |
+| TC-67 | Superadmin ist Admin, ohne dass ihn jemand ernennt | PASS |
+| TC-68 | Gewöhnlicher Admin kann niemanden befördern → 403 | PASS |
+| TC-69 | Superadmin ernennt einen Admin | PASS |
+| TC-70 | Superadmin entzieht die Rechte wieder | PASS |
+| TC-71 | Dem Superadmin lassen sich die Rechte nicht nehmen → 400 | PASS |
+| TC-72 | Startwert setzen, solange keine Karte angefangen ist | PASS |
+| TC-73 | Startwert mit angefangener Karte → 409 | PASS |
+| TC-74 | Indoor-Handicap bleibt auch danach änderbar | PASS |
 | UI-09 | Termine, Clubhaus, Profil, Woche bauen sich auf | PASS |
 | UI-10 | Spielerseite | PASS (vorher FAIL — BUG-16) |
 
@@ -1228,6 +1275,7 @@ node scripts/qa/seed-playoffs8.mjs && node scripts/qa/qa6-playoffs2.mjs       # 
 node scripts/qa/seed-playoffs8.mjs && node scripts/qa/qa7-handicap-admin.mjs  # Eingriffe ins Handicap
 node scripts/qa/seed-playoffs8.mjs && node scripts/qa/qa8-nebenwege.mjs       # Termine, Clubhaus, Konten
 node scripts/qa/seed-playoffs8.mjs && node scripts/qa/qa9-gleichzeitig.mjs    # zwei Finger, ein Knopf
+node scripts/qa/seed-playoffs8.mjs && node scripts/qa/qa10-rollen.mjs      # Superadmin, Startwert
 ```
 
 Die alte Regression läuft jetzt ebenfalls in der getrennten Datenbank:

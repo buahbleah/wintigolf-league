@@ -20,7 +20,12 @@ const salt = randomBytes(16)
 const pw = `scrypt$${salt.toString('hex')}$${scryptSync('testlauf-2026', salt, 64).toString('hex')}`
 
 await sql`DELETE FROM seasons`
-await sql`DELETE FROM users WHERE email LIKE 'qa8-%@example.com'`
+/* Auch das Superadmin-Konto aus qa10 — es überlebt sonst den Seed, seine
+   Mitgliedschaft aber nicht, und der nächste Durchgang stünde vor einem
+   Menschen ohne Liga. */
+await sql`
+  DELETE FROM users
+  WHERE email LIKE 'qa8-%@example.com' OR email = 'phil.hug@gmail.com'`
 
 const NAMES = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf', 'Hotel']
 const HCP = 10.0

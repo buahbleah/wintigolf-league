@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { sql } from '../_lib/db.js'
 import { body, handler, HttpError, json, optionalNumber, requireString } from '../_lib/http.js'
-import { requireAdmin } from '../_lib/auth.js'
+import { isSuperadminEmail, requireAdmin } from '../_lib/auth.js'
 import { requestSeason, seasonById, settingsOf } from '../_lib/season.js'
 import { recomputeHandicap } from '../_lib/handicap.js'
 import { notify } from '../_lib/notify.js'
@@ -25,7 +25,11 @@ export default handler(['GET', 'PATCH'], async (req: VercelRequest, res: VercelR
       SELECT u.id, u.name, u.email, u.role, u.avatar_url, u.outdoor_handicap, u.created_at,
              sp.starting_handicap, sp.indoor_handicap, sp.joined_week, sp.status,
              (SELECT count(*)::int FROM rounds r
-              WHERE r.user_id = u.id AND r.status = 'confirmed') AS rounds
+              WHERE r.user_id = u.id AND r.status = 'confirmed') AS rounds,
+             /* Angefangene Karten zählen mit: sobald eine existiert, steht
+                der Startwert fest — sie hat ihr Handicap schon eingefroren. */
+             EXISTS (SELECT 1 FROM rounds r
+                     WHERE r.user_id = u.id AND r.season_id = ${season?.id ?? null}) AS has_rounds
       FROM users u
       LEFT JOIN season_players sp
         ON sp.user_id = u.id AND sp.season_id = ${season?.id ?? null}
@@ -38,7 +42,9 @@ export default handler(['GET', 'PATCH'], async (req: VercelRequest, res: VercelR
         id: p.id,
         name: p.name,
         email: p.email,
-        role: p.role,
+        /* Wie in publicUser(): der Superadmin ist immer auch Admin, egal was
+           in der Spalte steht. Sonst böte die Liste an, ihn zu befördern. */
+        role: isSuperadminEmail(p.email) ? 'admin' : p.role,
         avatarUrl: p.avatar_url,
         outdoorHandicap: p.outdoor_handicap === null ? null : Number(p.outdoor_handicap),
         startingHandicap:
@@ -47,6 +53,9 @@ export default handler(['GET', 'PATCH'], async (req: VercelRequest, res: VercelR
         joinedWeek: p.joined_week,
         status: p.status ?? 'none',
         rounds: p.rounds,
+        /** Solange hier nichts gespielt ist, lässt sich der Startwert setzen. */
+        startingLocked: Boolean(p.has_rounds),
+        isSuperadmin: isSuperadminEmail(p.email),
         isMe: p.id === admin.id,
       })),
     })
@@ -56,7 +65,7 @@ export default handler(['GET', 'PATCH'], async (req: VercelRequest, res: VercelR
   const input = body(req)
   const userId = requireString(input.userId, 'Der Spieler', 40)
 
-  const users = (await sql`SELECT id, name, role FROM users WHERE id = ${userId}`) as any[]
+  const users = (await sql`SELECT id, name, email, role FROM users WHERE id = ${userId}`) as any[]
   if (!users[0]) throw new HttpError(404, 'Diese Person gibt es nicht.')
   const target = users[0]
 
@@ -65,6 +74,13 @@ export default handler(['GET', 'PATCH'], async (req: VercelRequest, res: VercelR
     const role = String(input.role)
     if (role !== 'admin' && role !== 'member') throw new HttpError(400, 'Diese Rolle gibt es nicht.')
 
+    /* Der einzige Unterschied zwischen Admin und Superadmin: wer Admins macht. */
+    if (!admin.isSuperadmin) {
+      throw new HttpError(403, 'Admins ernennt nur der Superadmin.')
+    }
+    if (isSuperadminEmail(target.email)) {
+      throw new HttpError(400, 'Der Superadmin bleibt Admin.')
+    }
     if (role === 'member' && target.id === admin.id) {
       throw new HttpError(400, 'Du kannst dir die eigenen Rechte nicht nehmen.')
     }
@@ -83,6 +99,52 @@ export default handler(['GET', 'PATCH'], async (req: VercelRequest, res: VercelR
         link: '#/admin',
       })
     }
+  }
+
+  /* --------------------------------------------------------- Startwert */
+  /**
+   * Der Wert, mit dem jemand in die Saison geht.
+   *
+   * Änderbar, solange für diese Person **keine Karte angefangen** ist. Danach
+   * steht er fest: jede Runde hält ihr eigenes Handicap, und in der Eichphase
+   * wird auf dem Startwert gespielt — wer ihn nachträglich verschiebt, rechnet
+   * gespielte Runden um. Das Fenster ist grösser als früher, wo der Wert mit
+   * dem Saisonstart einfror: ein Nachzügler oder ein Tippfehler lässt sich
+   * jetzt auch in Woche 7 noch richtigstellen, solange der Mensch noch nicht
+   * gespielt hat.
+   */
+  if (input.startingHandicap !== undefined) {
+    if (!season) throw new HttpError(400, 'Es läuft keine Saison.')
+    const starting = optionalNumber(input.startingHandicap, 'Das Start-Handicap', -10, 54)
+    if (starting === null) throw new HttpError(400, 'Ohne Zahl geht es nicht.')
+
+    const member = (await sql`
+      SELECT 1 FROM season_players WHERE season_id = ${season.id} AND user_id = ${userId}
+    `) as any[]
+    if (!member.length) throw new HttpError(400, 'Diese Person spielt in dieser Saison nicht mit.')
+
+    const angefangen = (await sql`
+      SELECT 1 FROM rounds WHERE season_id = ${season.id} AND user_id = ${userId} LIMIT 1
+    `) as any[]
+    if (angefangen.length) {
+      throw new HttpError(
+        409,
+        'Für diese Person ist schon eine Karte angefangen — der Startwert steht damit fest. ' +
+          'Das Indoor-Handicap lässt sich weiterhin setzen.',
+      )
+    }
+
+    await sql`
+      UPDATE season_players SET starting_handicap = ${starting}, indoor_handicap = ${starting}
+      WHERE season_id = ${season.id} AND user_id = ${userId}
+    `
+    await notify({
+      userId,
+      kind: 'handicap',
+      title: `Dein Start-Handicap steht jetzt auf ${starting.toFixed(1)}`,
+      body: `${admin.name} hat es gesetzt — du hast in dieser Saison noch nicht gespielt.`,
+      link: `#/spieler/${userId}`,
+    })
   }
 
   /* ---------------------------------------------------------- Handicap */
