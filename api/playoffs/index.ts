@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { sql } from '../_lib/db.js'
 import { handler, json } from '../_lib/http.js'
 import { currentUser, requireAdmin } from '../_lib/auth.js'
-import { currentSeason, seasonById, settingsOf } from '../_lib/season.js'
+import { requestSeason, seasonById, settingsOf } from '../_lib/season.js'
 import { advanceBracket, bracketState, startPlayoffs } from '../_lib/playoffs.js'
 import { courseCard } from '../_lib/rounds.js'
 import { scoreRound } from '../../src/core/scoring.js'
@@ -13,7 +13,14 @@ import { standings, type PlayerInput } from '../../src/core/standings.js'
  * POST — die Playoffs starten (nur Admin).
  */
 export default handler(['GET', 'POST'], async (req: VercelRequest, res: VercelResponse) => {
-  const season = (await currentSeason()) ?? (await latestFinished())
+  /*
+   * Die Playoffs gehören zu einer bestimmten Liga, und seit es mehrere gibt,
+   * muss die Anfrage sagen, zu welcher. Erst danach der Rückfall auf die
+   * zuletzt abgeschlossene — eine Siegerseite soll auch dann noch stehen,
+   * wenn die Liga vorbei ist.
+   */
+  const user = await currentUser(req)
+  const season = (user ? await requestSeason(req, user) : null) ?? (await latestFinished())
   if (!season) {
     json(res, 200, { season: null, matches: [] })
     return
@@ -29,7 +36,6 @@ export default handler(['GET', 'POST'], async (req: VercelRequest, res: VercelRe
     return
   }
 
-  await currentUser(req)
   const matches = await bracketState(season)
   const table = await seasonTable(season)
   const final = matches.find((m) => m.roundName === 'final')

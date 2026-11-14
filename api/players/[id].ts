@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { sql } from '../_lib/db.js'
 import { handler, HttpError, json, param } from '../_lib/http.js'
 import { requireUser } from '../_lib/auth.js'
-import { currentSeason, settingsOf } from '../_lib/season.js'
+import { requestSeason, settingsOf } from '../_lib/season.js'
 import { courseCard } from '../_lib/rounds.js'
 import { scoreRound } from '../../src/core/scoring.js'
 import { badgesOf } from '../_lib/badges.js'
@@ -15,7 +15,9 @@ import { badgesOf } from '../_lib/badges.js'
  * korrigiert, stimmt die Zahl sofort wieder.
  */
 export default handler(['GET'], async (req: VercelRequest, res: VercelResponse) => {
-  await requireUser(req)
+  /* `viewer` ist, wer hinschaut; `user` weiter unten ist, auf wen geschaut
+     wird. Welche Liga gezeigt wird, hängt am Ersten, nicht am Zweiten. */
+  const viewer = await requireUser(req)
   const playerId = param(req, 'id')
 
   const users = (await sql`
@@ -25,7 +27,7 @@ export default handler(['GET'], async (req: VercelRequest, res: VercelResponse) 
   if (!users[0]) throw new HttpError(404, 'Diesen Spieler gibt es nicht.')
   const user = users[0]
 
-  const season = await currentSeason()
+  const season = await requestSeason(req, viewer)
   if (!season) {
     json(res, 200, { player: basics(user), season: null, rounds: [], stats: null, history: [] })
     return

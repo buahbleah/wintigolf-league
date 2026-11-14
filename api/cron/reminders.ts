@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { sql } from '../_lib/db.js'
 import { handler, HttpError, json } from '../_lib/http.js'
 import { currentUser } from '../_lib/auth.js'
-import { currentSeason } from '../_lib/season.js'
+import { activeSeasons, type SeasonRow } from '../_lib/season.js'
 import { notify } from '../_lib/notify.js'
 import { zurichIsoDate, zurichParts } from '../../src/core/dates.js'
 
@@ -13,6 +13,11 @@ import { zurichIsoDate, zurichParts } from '../../src/core/dates.js'
  * die laufende Woche in weniger als vierundzwanzig Stunden endet — und nur an
  * die, von denen noch keine Karte da ist. Zweimal ausgelöst passiert nichts:
  * der Versand merkt sich seinen Schlüssel.
+ *
+ * Seit es mehrere Ligen nebeneinander gibt, geht ein Lauf sie alle durch. Vorher
+ * nahm er «die laufende Saison», und das wäre ab der zweiten Liga stillschweigend
+ * die falsche gewesen: die andere hätte nie eine Erinnerung bekommen, und
+ * aufgefallen wäre es erst an den fehlenden Karten.
  *
  * Aufrufen darf das der Vercel-Cron und ein Admin von Hand. Sonst niemand, denn
  * sonst könnte jeder der Liga Mails schicken lassen.
@@ -39,12 +44,43 @@ export default handler(['GET', 'POST'], async (req: VercelRequest, res: VercelRe
     throw new HttpError(403, 'Das löst der Zeitplan aus.')
   }
 
-  const season = await currentSeason()
-  if (!season || season.status !== 'active' || season.paused_at) {
-    json(res, 200, { sent: 0, reason: 'keine laufende Saison' })
+  const seasons = await activeSeasons()
+  if (!seasons.length) {
+    json(res, 200, { sent: 0, reason: 'keine laufende Liga' })
     return
   }
 
+  /*
+   * Der Reihe nach, nicht alle auf einmal: mehrere Ligen sind ein paar Dutzend
+   * Mails, und der Versand soll den Anbieter nicht in einem Schwall treffen.
+   * Scheitert eine Liga, laufen die anderen trotzdem durch — eine kaputte Woche
+   * darf nicht den ganzen Morgen verschlucken.
+   */
+  const leagues: Array<Record<string, unknown>> = []
+  let sent = 0
+  for (const season of seasons) {
+    try {
+      const result = await remindSeason(season)
+      sent += result.sent
+      leagues.push({ liga: season.name, ...result })
+    } catch (err) {
+      console.error(`Erinnerung für "${season.name}" gescheitert:`, err)
+      leagues.push({ liga: season.name, sent: 0, reason: 'gescheitert' })
+    }
+  }
+
+  json(res, 200, { sent, leagues })
+})
+
+interface Result {
+  sent: number
+  reason?: string
+  week?: number
+  open?: string[]
+}
+
+/** Eine Liga: die laufende Woche, und wer darin noch keine Karte abgegeben hat. */
+async function remindSeason(season: SeasonRow): Promise<Result> {
   const weeks = (await sql`
     SELECT w.id, w.number, w.ends_at, c.name AS course_name
     FROM weeks w LEFT JOIN courses c ON c.id = w.course_id
@@ -52,10 +88,7 @@ export default handler(['GET', 'POST'], async (req: VercelRequest, res: VercelRe
       AND now() BETWEEN w.starts_at AND w.ends_at
     ORDER BY w.number LIMIT 1
   `) as any[]
-  if (!weeks[0]) {
-    json(res, 200, { sent: 0, reason: 'keine laufende Woche' })
-    return
-  }
+  if (!weeks[0]) return { sent: 0, reason: 'keine laufende Woche' }
   const week = weeks[0]
 
   /**
@@ -74,8 +107,7 @@ export default handler(['GET', 'POST'], async (req: VercelRequest, res: VercelRe
   const endsAt = new Date(week.ends_at)
   const hoursLeft = (endsAt.getTime() - Date.now()) / 3600_000
   if (hoursLeft > 24) {
-    json(res, 200, { sent: 0, reason: `Abgabeschluss in ${Math.round(hoursLeft)} Stunden` })
-    return
+    return { sent: 0, reason: `Abgabeschluss in ${Math.round(hoursLeft)} Stunden` }
   }
 
   const missing = (await sql`
@@ -98,33 +130,35 @@ export default handler(['GET', 'POST'], async (req: VercelRequest, res: VercelRe
      vorbei ist, wäre schlimmer als gar keine Erinnerung. */
   const wann = zurichIsoDate(endsAt) === zurichIsoDate(new Date()) ? 'heute' : 'morgen'
 
+  /* Der Name der Liga steht jetzt in der Mail. Wer in zwei Ligen spielt, bekäme
+     sonst zwei fast gleiche Erinnerungen und wüsste nicht, welche Karte fehlt. */
   let sent = 0
   for (const player of missing) {
     const fresh = await notify({
       userId: player.user_id,
       kind: 'deadline',
-      title: `Woche ${week.number} endet ${wann}`,
+      title: `${season.name}: Woche ${week.number} endet ${wann}`,
       body: week.course_name ? `${week.course_name} — bis ${wann} ${uhrzeit}` : undefined,
-      link: '#/woche',
+      link: `#/woche?liga=${season.id}`,
       mail: {
-        subject: `Woche ${week.number} endet ${wann}`,
+        subject: `${season.name}: Woche ${week.number} endet ${wann}`,
         paragraphs: [
           `Hallo ${player.name}`,
           week.course_name
-            ? `Von dir fehlt noch die Karte aus Woche ${week.number} auf ${week.course_name}.`
-            : `Von dir fehlt noch die Karte aus Woche ${week.number}.`,
+            ? `Von dir fehlt noch die Karte aus Woche ${week.number} auf ${week.course_name} (${season.name}).`
+            : `Von dir fehlt noch die Karte aus Woche ${week.number} (${season.name}).`,
           `Abgabeschluss ist ${wann} um ${uhrzeit}. Danach gibt es für die Woche null Punkte.`,
           'Denk daran: nie allein spielen — es braucht einen Mitspieler, der die Karte bestätigt.',
         ],
-        action: { label: 'Zur Woche', path: '#/woche' },
+        action: { label: 'Zur Woche', path: `#/woche?liga=${season.id}` },
       },
       dedupeKey: `reminder:${week.id}:${player.user_id}`,
     })
     if (fresh) sent++
   }
 
-  json(res, 200, { sent, week: week.number, open: missing.map((m) => m.name) })
-})
+  return { sent, week: week.number, open: missing.map((m) => m.name) }
+}
 
 /**
  * Wer den Versand auslösen darf.

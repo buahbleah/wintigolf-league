@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '@/net/api'
+import { useSession } from '@/state/session'
 import type { LeagueSettings } from '@/core/settings'
 
 /**
@@ -66,8 +67,12 @@ export interface LeagueData {
  * `userId` ist nicht nur Deko: meldet sich jemand an oder ab, ändert sich, was
  * der Server zeigt — ohne diese Abhängigkeit stünde nach dem Anmelden weiterhin
  * «noch keine Saison» auf dem Schirm, weil die Daten von vorher stammen.
+ *
+ * Dasselbe gilt für die gewählte Liga: wer umschaltet, will die andere Tabelle
+ * sehen und nicht die alte, bis irgendetwas sonst ein Neuladen auslöst.
  */
 export function useLeague(userId: string | null) {
+  const { seasonId } = useSession()
   const [data, setData] = useState<LeagueData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -87,9 +92,10 @@ export function useLeague(userId: string | null) {
     } finally {
       setLoading(false)
     }
-  }, [userId])
+  }, [userId, seasonId])
 
   useEffect(() => {
+    setData(null)
     setLoading(true)
     void load()
   }, [load])

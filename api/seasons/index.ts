@@ -3,9 +3,11 @@ import { sql } from '../_lib/db.js'
 import { body, handler, HttpError, json, requireString } from '../_lib/http.js'
 import { currentUser, requireAdmin } from '../_lib/auth.js'
 import {
-  adminSeason,
   cleanSettings,
-  currentSeason,
+  enrol,
+  requestSeason,
+  seasonById,
+  seasonsFor,
   settingsOf,
   uniqueJoinCode,
 } from '../_lib/season.js'
@@ -29,9 +31,22 @@ async function show(req: VercelRequest, res: VercelResponse) {
    * er nach dem Abschliessen nicht mehr an seine eigene Verwaltung: weder zum
    * Archivieren noch, um die Saison noch einmal zu öffnen.
    */
-  const season = user?.role === 'admin' ? await adminSeason() : await currentSeason()
+  if (!user) {
+    json(res, 200, { season: null, seasons: [] })
+    return
+  }
+
+  /*
+   * `seasons` ist die Liste für den Umschalter: alles, was dieser Mensch sehen
+   * darf. `season` ist die eine, um die es gerade geht — die aus `?season=`,
+   * sonst die oberste der Liste.
+   */
+  const mine = await seasonsFor(user)
+  const season = await requestSeason(req, user)
+  const brief = mine.map((s) => ({ id: s.id, name: s.name, status: s.status }))
+
   if (!season) {
-    json(res, 200, { season: null })
+    json(res, 200, { season: null, seasons: brief })
     return
   }
 
@@ -60,6 +75,7 @@ async function show(req: VercelRequest, res: VercelResponse) {
   `) as any[]
 
   json(res, 200, {
+    seasons: brief,
     season: {
       id: season.id,
       name: season.name,
@@ -110,10 +126,12 @@ async function create(req: VercelRequest, res: VercelResponse) {
   const admin = await requireAdmin(req)
   const input = body(req)
 
-  const running = await currentSeason()
-  if (running) {
-    throw new HttpError(409, 'Es läuft schon eine Saison. Schliess sie ab, bevor eine neue beginnt.')
-  }
+  /*
+   * Hier stand einmal: «Es läuft schon eine Saison.» Das stimmt nicht mehr.
+   * Eine vierwöchige Preseason im November und die richtige Liga ab Januar
+   * laufen nebeneinander, jede mit eigenem Code, eigenen Wochen und eigener
+   * Tabelle. Das Datenmodell konnte das von Anfang an — nur diese Zeile nicht.
+   */
 
   const name = requireString(input.name, 'Der Name der Saison', 80)
   const startDate = requireString(input.startDate, 'Das Startdatum', 10)
@@ -127,6 +145,11 @@ async function create(req: VercelRequest, res: VercelResponse) {
       400,
       'Die Saison muss an einem Montag beginnen, sonst laufen die Wochen schief.',
     )
+  }
+
+  /* Übernimmt diese Liga das Handicap aus einer anderen, muss es sie geben. */
+  if (settings.handicapFrom && settings.handicapFrom !== 'outdoor') {
+    await seasonById(settings.handicapFrom)
   }
 
   const code = await uniqueJoinCode()
@@ -154,45 +177,30 @@ async function create(req: VercelRequest, res: VercelResponse) {
   `
 
   /**
-   * Wer in der letzten Saison dabei war, startet mit dem Indoor-Handicap, das
-   * er sich dort erspielt hat — nicht wieder mit der halbierten Schätzung. Nach
-   * zehn Runden weiss die Liga besser, wie jemand indoor spielt, als es jedes
-   * Platzhandicap sagen könnte.
+   * Wer mitkommt, hakt der Admin beim Eröffnen an.
+   *
+   * Vorher zog jede neue Saison stillschweigend jeden herein, der irgendwann
+   * einmal in einer abgeschlossenen Saison stand. Solange es nur eine Liga
+   * nacheinander gab, war das bequem. Mit zweien nebeneinander wäre es falsch:
+   * eine Preseason ist keine Anmeldeliste für die Saison danach, und wer nur
+   * die Preseason mitspielen wollte, stünde plötzlich im Januar in der Tabelle.
+   *
+   * Der Admin ist immer dabei, sonst stünde er als Einziger nicht drin. Mit
+   * welchem Handicap jemand startet, entscheidet `handicapFrom` der Liga —
+   * `enrol` kennt die Regel, hier steht nur, wer gemeint ist.
    */
-  const previous = (await sql`
-    SELECT sp.user_id, sp.indoor_handicap
-    FROM season_players sp
-    JOIN seasons s ON s.id = sp.season_id
-    WHERE s.status IN ('finished','archived') AND sp.indoor_handicap IS NOT NULL
-      AND sp.status = 'active'
-    ORDER BY s.updated_at DESC
-  `) as any[]
+  const season = await seasonById(seasonId)
+  const asked = Array.isArray(input.carryPlayers)
+    ? (input.carryPlayers as unknown[]).filter(
+        (v): v is string => typeof v === 'string' && v.length === 36,
+      )
+    : []
+  const wanted = [admin.id, ...asked.filter((id) => id !== admin.id)]
 
-  const carried = new Map<string, number>()
-  for (const row of previous) {
-    if (!carried.has(row.user_id)) carried.set(row.user_id, Number(row.indoor_handicap))
+  let joined = 0
+  for (const id of wanted.slice(0, settings.maxPlayers)) {
+    if (await enrol(season, id)) joined++
   }
 
-  if (carried.size) {
-    const ids = [...carried.keys()]
-    await sql`
-      INSERT INTO season_players (season_id, user_id, starting_handicap, indoor_handicap)
-      SELECT ${seasonId}, uid::uuid, hcp, hcp
-      FROM unnest(${ids}::text[], ${ids.map((id) => carried.get(id)!)}::numeric[]) AS t(uid, hcp)
-      ON CONFLICT (season_id, user_id) DO NOTHING
-    `
-  }
-
-  // Der Admin spielt mit, sonst stünde er als Einziger nicht in der Tabelle.
-  const starting =
-    admin.outdoorHandicap === null
-      ? null
-      : Math.round(admin.outdoorHandicap * settings.startFactor * 10) / 10
-  await sql`
-    INSERT INTO season_players (season_id, user_id, starting_handicap, indoor_handicap)
-    VALUES (${seasonId}, ${admin.id}, ${starting}, ${starting})
-    ON CONFLICT (season_id, user_id) DO NOTHING
-  `
-
-  json(res, 201, { id: seasonId, joinCode: code })
+  json(res, 201, { id: seasonId, joinCode: code, players: joined })
 }

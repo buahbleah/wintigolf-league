@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { sql } from '../_lib/db.js'
 import { handler, json } from '../_lib/http.js'
 import { requireUser } from '../_lib/auth.js'
-import { currentSeason, settingsOf } from '../_lib/season.js'
+import { requestSeason, settingsOf } from '../_lib/season.js'
 import { courseCard } from '../_lib/rounds.js'
 import { scoreRound } from '../../src/core/scoring.js'
 import { powerRankings, standings, type PlayerInput } from '../../src/core/standings.js'
@@ -15,8 +15,8 @@ import { powerRankings, standings, type PlayerInput } from '../../src/core/stand
  * nach einer Korrektur hinterherhinkt.
  */
 export default handler(['GET'], async (req: VercelRequest, res: VercelResponse) => {
-  await requireUser(req)
-  const season = await currentSeason()
+  const user = await requireUser(req)
+  const season = await requestSeason(req, user)
   if (!season) {
     json(res, 200, { season: null, table: [], power: [] })
     return

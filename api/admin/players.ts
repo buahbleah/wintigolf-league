@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { sql } from '../_lib/db.js'
 import { body, handler, HttpError, json, optionalNumber, requireString } from '../_lib/http.js'
 import { requireAdmin } from '../_lib/auth.js'
-import { adminSeason, seasonById, settingsOf } from '../_lib/season.js'
+import { requestSeason, seasonById, settingsOf } from '../_lib/season.js'
 import { recomputeHandicap } from '../_lib/handicap.js'
 import { notify } from '../_lib/notify.js'
 
@@ -18,7 +18,7 @@ import { notify } from '../_lib/notify.js'
  */
 export default handler(['GET', 'PATCH'], async (req: VercelRequest, res: VercelResponse) => {
   const admin = await requireAdmin(req)
-  const season = await adminSeason()
+  const season = await requestSeason(req, admin)
 
   if (req.method === 'GET') {
     const players = (await sql`

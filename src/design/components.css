@@ -435,3 +435,62 @@
 .update-notice span {
   min-width: 0;
 }
+
+/* --------------------------------------------------------- Liga-Umschalter */
+
+/*
+ * Erscheint nur, wenn es mehr als eine Liga gibt. Ein echtes <select>, weil
+ * das auf dem Handy die Auswahl des Systems öffnet — eine nachgebaute Liste
+ * wäre hübscher und auf einem kleinen Schirm schlechter zu treffen.
+ */
+.liga-switch {
+  max-width: 46vw;
+  padding: 5px var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--text-sm);
+  line-height: 1.2;
+  appearance: none;
+  text-overflow: ellipsis;
+}
+
+.liga-switch:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------- Ankreuzen in Listen */
+
+/*
+ * Für Listen, in denen man einzelne Zeilen anhakt — etwa, wer aus der alten
+ * Liga in die neue mitkommt. Anders als `.switch-row` steht das Kästchen
+ * vorne: eine Liste von Namen liest sich besser, wenn alle Haken untereinander
+ * am selben Rand stehen.
+ */
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  cursor: pointer;
+}
+
+.check > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 550;
+}
+
+.check input[type='checkbox'] {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  accent-color: var(--green);
+}

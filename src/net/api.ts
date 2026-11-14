@@ -14,7 +14,32 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, payload?: unknown): Promise<T> {
+/**
+ * Welche Liga gemeint ist.
+ *
+ * Seit mehrere nebeneinander laufen können, muss jede Anfrage es sagen. Das
+ * steht hier und nicht in den Screens: sonst müsste jeder einzelne Aufruf
+ * daran denken, und der eine, der es vergisst, zeigte stillschweigend die
+ * falsche Liga — mit richtig aussehenden Zahlen, was das Schlimmste ist.
+ *
+ * Anmeldung, Registrierung und Abmeldung bleiben aussen vor: zu dem Zeitpunkt
+ * gibt es noch gar keine Wahl.
+ */
+let season: string | null = null
+
+export function setRequestSeason(id: string | null): void {
+  season = id
+}
+
+function withSeason(path: string): string {
+  if (!season || !path.startsWith('/api/') || path.startsWith('/api/auth/')) return path
+  /* Wer die Liga selber in den Pfad geschrieben hat, meint genau die. */
+  if (/[?&]season=/.test(path)) return path
+  return `${path}${path.includes('?') ? '&' : '?'}season=${encodeURIComponent(season)}`
+}
+
+async function request<T>(method: string, rawPath: string, payload?: unknown): Promise<T> {
+  const path = withSeason(rawPath)
   let response: Response
   try {
     response = await fetch(path, {

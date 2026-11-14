@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { sql } from '../_lib/db.js'
 import { body, handler, HttpError, json, requireString } from '../_lib/http.js'
 import { requireUser } from '../_lib/auth.js'
-import { currentSeason, requireMember, settingsOf } from '../_lib/season.js'
+import { requestSeason, requireMember, settingsOf } from '../_lib/season.js'
 import { courseCard, loadRound, roundPayload } from '../_lib/rounds.js'
 import { playingHandicap } from '../../src/core/scoring.js'
 import { indexToPlay } from '../../src/core/handicapEngine.js'
@@ -22,7 +22,7 @@ export default handler(['GET', 'POST'], async (req: VercelRequest, res: VercelRe
 
 async function list(req: VercelRequest, res: VercelResponse) {
   const user = await requireUser(req)
-  const season = await currentSeason()
+  const season = await requestSeason(req, user)
   if (!season) {
     json(res, 200, { rounds: [] })
     return
@@ -45,7 +45,7 @@ async function list(req: VercelRequest, res: VercelResponse) {
 
 async function start(req: VercelRequest, res: VercelResponse) {
   const user = await requireUser(req)
-  const season = await currentSeason()
+  const season = await requestSeason(req, user)
   if (!season) throw new HttpError(400, 'Es läuft keine Saison.')
   await requireMember(season.id, user.id)
   const settings = settingsOf(season)

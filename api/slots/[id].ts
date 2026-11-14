@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { sql } from '../_lib/db.js'
 import { body, handler, HttpError, json, param } from '../_lib/http.js'
 import { requireUser } from '../_lib/auth.js'
-import { currentSeason, settingsOf } from '../_lib/season.js'
+import { requestSeason, settingsOf } from '../_lib/season.js'
 import { gapAfter } from './index.js'
 import { notify } from '../_lib/notify.js'
 
@@ -16,7 +16,7 @@ import { notify } from '../_lib/notify.js'
  */
 export default handler(['POST', 'PATCH', 'DELETE'], async (req: VercelRequest, res: VercelResponse) => {
   const user = await requireUser(req)
-  const season = await currentSeason()
+  const season = await requestSeason(req, user)
   if (!season) throw new HttpError(400, 'Es läuft keine Saison.')
   const settings = settingsOf(season)
   const slotId = param(req, 'id')

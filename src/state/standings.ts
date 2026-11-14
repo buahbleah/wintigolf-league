@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '@/net/api'
+import { useSession } from '@/state/session'
 import type { PowerRow, StandingRow } from '@/core/standings'
 
 export interface StandingsData {
@@ -19,6 +20,7 @@ export interface StandingsData {
 
 /** Tabelle und Power Rankings, gerechnet auf dem Server. */
 export function useStandings(userId: string | null) {
+  const { seasonId } = useSession()
   const [data, setData] = useState<StandingsData | null>(null)
   const [loading, setLoading] = useState(true)
 
@@ -43,9 +45,17 @@ export function useStandings(userId: string | null) {
     } finally {
       setLoading(false)
     }
-  }, [userId])
+  }, [userId, seasonId])
 
+  /*
+   * Beim Wechsel der Liga — oder des Kontos — ist die alte Tabelle nicht bloss
+   * veraltet, sondern die falsche. Darum hier leeren, und nur hier: `reload()`
+   * von Hand lässt stehen, was da ist, damit eine misslungene Abfrage nicht
+   * mitten in der Saison «Noch keine Runde gespielt» auf den Schirm schreibt.
+   */
   useEffect(() => {
+    setData(null)
+    setLoading(true)
     void load()
   }, [load])
 

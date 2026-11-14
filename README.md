@@ -94,6 +94,32 @@ Das **allererste Konto** braucht keinen Liga-Code und wird automatisch Admin —
 zu diesem Zeitpunkt gibt es noch keine Saison, die einen Code ausgeben könnte.
 Jedes weitere Konto kommt nur mit gültigem Liga-Code hinein.
 
+## Mehrere Ligen nebeneinander
+
+Eine vierwöchige Preseason im November und die richtige Saison ab Januar laufen
+gleichzeitig. Jede hat ihren eigenen Liga-Code, eigene Wochen, eigene Tabelle,
+eigene Termine und ein eigenes Clubhaus — das Datenmodell hängt seit je an einer
+`season_id`, es fehlte nur die Auswahl.
+
+Die App hängt an jede Anfrage `?season=…`; das steht an einer Stelle
+(`src/net/api.ts`) und nicht in den Screens, damit nicht der eine vergessene
+Aufruf stillschweigend die falsche Liga zeigt. Wer mehr als eine sieht, bekommt
+oben einen Umschalter; die Wahl überlebt das Schliessen der App. Auf dem Server
+löst `requestSeason` die Anfrage auf und prüft dabei, ob derjenige überhaupt
+mitspielt — ein Admin sieht alle, auch die, die er selbst nicht spielt.
+
+Beim Eröffnen einer Liga entscheidest du zweierlei:
+
+- **Woher das Starthandicap kommt** — aus dem halbierten Outdoor-Handicap oder
+  als Endstand aus einer anderen Liga. Das macht eine Preseason zur Eichphase
+  für die Saison danach. Es gehört zur Liga (`handicapFrom`), nicht zum Spieler.
+- **Wer mitkommt** — du hakst die Spieler der alten Liga an. Vorher zog jede
+  neue Saison stillschweigend jeden herein, der je in einer abgeschlossenen
+  stand; neben einer laufenden Liga wäre das falsch.
+
+Wer schon ein Konto hat, tritt einer weiteren Liga im Profil mit ihrem Code bei
+(`POST /api/seasons/join`) — kein zweites Konto, kein zweites Handicap.
+
 ## Ausprobieren, ohne etwas kaputtzumachen
 
 Die Liga läuft auf einer echten Datenbank mit echten Konten. Zum Ausprobieren

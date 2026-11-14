@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { sql } from '../_lib/db.js'
 import { body, handler, json, requireString } from '../_lib/http.js'
 import { requireUser } from '../_lib/auth.js'
-import { currentSeason, requireMember } from '../_lib/season.js'
+import { requestSeason, requireMember } from '../_lib/season.js'
 
 /**
  * Das Clubhaus: Themen, in denen mitgeredet wird.
@@ -13,7 +13,7 @@ import { currentSeason, requireMember } from '../_lib/season.js'
  */
 export default handler(['GET', 'POST'], async (req: VercelRequest, res: VercelResponse) => {
   const user = await requireUser(req)
-  const season = await currentSeason()
+  const season = await requestSeason(req, user)
   if (!season) {
     json(res, 200, { topics: [] })
     return

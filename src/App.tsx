@@ -30,7 +30,7 @@ import { IconBell, IconCalendar, IconCard, IconChat, IconFlag, IconUser } from '
  * was im Hash steht. Mehr Routing braucht eine App mit fünf Reitern nicht.
  */
 export default function App() {
-  const { state, loading } = useSession()
+  const { state, loading, seasons, seasonId, chooseSeason } = useSession()
   const league = useLeague(state.user?.id ?? null)
   const { path, segments } = useRoute()
 
@@ -63,6 +63,22 @@ export default function App() {
         <a href="#/" aria-label="Zur Liga">
           <Wordmark />
         </a>
+        {seasons.length > 1 && (
+          <select
+            className="liga-switch"
+            value={seasonId ?? ''}
+            onChange={(event) => chooseSeason(event.target.value)}
+            aria-label="Liga wechseln"
+          >
+            {seasons.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+                {s.status === 'draft' ? ' · noch nicht gestartet' : ''}
+                {s.status === 'finished' ? ' · vorbei' : ''}
+              </option>
+            ))}
+          </select>
+        )}
         <div className="spacer" />
         {isAdmin && (
           <button className="icon-btn" onClick={() => navigate('/admin')} aria-label="Verwaltung">

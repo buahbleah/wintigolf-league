@@ -11,7 +11,7 @@ import { CLUBS, type User } from '@/core/types'
  * druck, damit ein halb getippter Wert nie beim Server landet.
  */
 export function Profile() {
-  const { state, setUser, signOut } = useSession()
+  const { state, seasons, setUser, signOut, refresh, chooseSeason } = useSession()
   const user = state.user as User
 
   const [name, setName] = useState(user.name)
@@ -30,6 +30,34 @@ export function Profile() {
 
   const indoor = state.season?.indoorHandicap ?? null
   const seasonRunning = state.season?.status === 'active' || state.season?.status === 'playoffs'
+
+  /* Einer weiteren Liga beitreten, mit dem Konto, das man schon hat. */
+  const [joinCode, setJoinCode] = useState('')
+  const [joining, setJoining] = useState(false)
+  const [joinNote, setJoinNote] = useState<string | null>(null)
+  const [joinError, setJoinError] = useState<string | null>(null)
+
+  async function join() {
+    setJoining(true)
+    setJoinNote(null)
+    setJoinError(null)
+    try {
+      const res = await api.post<{ id: string; name: string; joined: boolean }>(
+        '/api/seasons/join',
+        { joinCode },
+      )
+      setJoinCode('')
+      setJoinNote(res.joined ? `Du spielst jetzt in ${res.name} mit.` : `Du bist in ${res.name} schon dabei.`)
+      /* Erst die Liste neu holen, dann umschalten — sonst zeigt der Umschalter
+         eine Liga, die er noch nicht kennt. */
+      await refresh()
+      chooseSeason(res.id)
+    } catch (err) {
+      setJoinError(err instanceof ApiError ? err.message : 'Das hat nicht geklappt.')
+    } finally {
+      setJoining(false)
+    }
+  }
 
   async function save() {
     setBusy(true)
@@ -103,6 +131,51 @@ export function Profile() {
           <label htmlFor="pname">Name</label>
           <input id="pname" value={name} onChange={(e) => setName(e.target.value)} />
         </div>
+      </div>
+
+      <div className="card stack">
+        <div className="card-title">
+          <h3>Meine Ligen</h3>
+        </div>
+        {seasons.length > 0 && (
+          <div className="stack stack--tight">
+            {seasons.map((s) => (
+              <button
+                key={s.id}
+                className="btn btn--ghost btn--block"
+                onClick={() => chooseSeason(s.id)}
+              >
+                {s.name}
+                {s.playing === false ? ' · nur Verwaltung' : ''}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="field">
+          <label htmlFor="pjoin">Mit einem Liga-Code beitreten</label>
+          <input
+            id="pjoin"
+            value={joinCode}
+            onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+            placeholder="ABC123"
+            autoCapitalize="characters"
+            autoCorrect="off"
+            spellCheck={false}
+          />
+          <span className="hint">
+            Für eine zweite Liga neben der laufenden — dasselbe Konto, dieselbe Anmeldung.
+          </span>
+        </div>
+        {joinError && <div className="notice notice--error">{joinError}</div>}
+        {joinNote && <div className="notice">{joinNote}</div>}
+        <button
+          className="btn btn--ghost btn--block"
+          onClick={join}
+          disabled={joining || joinCode.trim().length < 4}
+        >
+          {joining ? <span className="spinner" /> : null}
+          Beitreten
+        </button>
       </div>
 
       <div className="card stack">

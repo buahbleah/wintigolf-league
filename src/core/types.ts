@@ -18,11 +18,16 @@ export interface SeasonSummary {
   joinCode: string | null
   indoorHandicap: number | null
   joinedWeek: number
+  /** Ob dieser Mensch darin mitspielt — ein Admin sieht auch fremde Ligen. */
+  playing?: boolean
 }
 
 export interface MeResponse {
   user: User | null
+  /** Die Liga, die ohne eigene Wahl gezeigt wird: die oberste aus `seasons`. */
   season?: SeasonSummary | null
+  /** Alle Ligen, die dieser Mensch sehen darf — die Liste für den Umschalter. */
+  seasons?: SeasonSummary[]
   needsFirstAccount?: boolean
   awaitingConfirmation?: number
   unreadNotifications?: number

@@ -91,6 +91,14 @@ export function AdminHome({ data, onChange }: { data: LeagueData; onChange: () =
             >
               Einstellungen der Liga
             </button>
+            {/*
+              Früher führte dieser Weg nur dorthin, solange es gar keine Saison
+              gab — es konnte ja auch nur eine geben. Jetzt läuft die eine Liga
+              weiter, während die nächste schon offen ist.
+            */}
+            <button className="btn btn--ghost btn--block" onClick={() => navigate('/admin/saison')}>
+              Weitere Liga eröffnen
+            </button>
           </div>
 
           <div className="card stack">

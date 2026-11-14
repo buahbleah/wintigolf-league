@@ -26,6 +26,12 @@ export interface LeagueSettings {
   weekStartsOn: number
   /** Uhrzeit der Deadline am letzten Tag, in Stunden (23 = 23:59). */
   deadlineHour: number
+  /**
+   * Woher das Starthandicap kommt: `outdoor` oder die Kennung einer anderen
+   * Liga, deren Endstand übernommen wird. Gehört zur Liga, nicht zum Spieler —
+   * damit eine Preseason zur Eichphase der Saison danach werden kann.
+   */
+  handicapFrom: string
 
   /* ----------------------------------------------------------- Kurse */
   minLengthM: number
@@ -86,6 +92,7 @@ export const DEFAULT_SETTINGS: LeagueSettings = {
   maxPlayers: 12,
   weekStartsOn: 1,
   deadlineHour: 23,
+  handicapFrom: 'outdoor',
 
   minLengthM: 5200,
   maxLengthM: 6300,

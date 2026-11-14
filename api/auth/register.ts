@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { sql } from '../_lib/db.js'
 import { body, handler, HttpError, json, normaliseEmail, optionalNumber, requireString } from '../_lib/http.js'
 import { createSession, hashPassword } from '../_lib/auth.js'
+import { enrol, requireRoom, seasonByCode } from '../_lib/season.js'
 
 /**
  * Registrierung.
@@ -24,21 +25,16 @@ export default handler(['POST'], async (req: VercelRequest, res: VercelResponse)
   const counted = (await sql`SELECT count(*)::int AS n FROM users`) as any[]
   const isFirstAccount = counted[0].n === 0
 
-  let season: { id: string; status: string } | null = null
-  if (!isFirstAccount) {
-    const code = requireString(input.joinCode, 'Der Liga-Code', 20).toUpperCase()
-    const found = (await sql`
-      SELECT id, status FROM seasons WHERE upper(join_code) = ${code}
-    `) as any[]
-    if (!found[0]) throw new HttpError(400, 'Diesen Liga-Code kennen wir nicht.')
-    if (found[0].status === 'archived' || found[0].status === 'finished') {
-      throw new HttpError(400, 'Diese Saison ist vorbei.')
-    }
-    season = found[0]
-  }
+  const season = isFirstAccount
+    ? null
+    : await seasonByCode(requireString(input.joinCode, 'Der Liga-Code', 20))
 
   const taken = (await sql`SELECT 1 FROM users WHERE lower(email) = ${email}`) as any[]
   if (taken.length) throw new HttpError(409, 'Mit dieser Adresse ist schon ein Konto angelegt.')
+
+  /* Erst fragen, ob Platz ist, dann das Konto anlegen — sonst bleibt bei einer
+     vollen Liga ein Konto zurück, das nirgends mitspielt. */
+  if (season) await requireRoom(season)
 
   const role = isFirstAccount ? 'admin' : 'member'
   const inserted = (await sql`
@@ -48,20 +44,12 @@ export default handler(['POST'], async (req: VercelRequest, res: VercelResponse)
   `) as any[]
   const userId = inserted[0].id as string
 
-  if (season) {
-    // Nachzügler steigen in der Woche ein, die gerade läuft.
-    const week = (await sql`
-      SELECT number FROM weeks
-      WHERE season_id = ${season.id} AND kind = 'regular' AND ends_at > now()
-      ORDER BY number LIMIT 1
-    `) as any[]
-    const starting = outdoorHandicap === null ? null : Math.round((outdoorHandicap / 2) * 10) / 10
-    await sql`
-      INSERT INTO season_players (season_id, user_id, starting_handicap, indoor_handicap, joined_week)
-      VALUES (${season.id}, ${userId}, ${starting}, ${starting}, ${week[0]?.number ?? 1})
-      ON CONFLICT (season_id, user_id) DO NOTHING
-    `
-  }
+  /*
+   * Eintragen tut `enrol`: dort stehen Starthandicap, Einstiegswoche und die
+   * Obergrenze an einer Stelle, für die Registrierung wie für den Beitritt
+   * eines Kontos, das es schon gibt.
+   */
+  if (season) await enrol(season, userId)
 
   await createSession(res, userId)
   json(res, 201, {
