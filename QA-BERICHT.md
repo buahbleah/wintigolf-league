@@ -14,8 +14,8 @@ getrennten Testdatenbank `wintigolf_test` (aus `scripts/make-test-db.mjs` + `scr
 
 | | |
 | --- | --- |
-| Ausgeführte Testfälle | 86 (Grundsaison 20 · Playoffs 24 · Termine/Clubhaus/Konten 15 · Rollen und Startwert 8 · Gleichzeitigkeit 5 · Oberfläche 12 · Handicap 2) |
-| Bestanden | 76 |
+| Ausgeführte Testfälle | 93 (Grundsaison 20 · Playoffs 24 · Termine/Clubhaus/Konten 15 · Rollen und Startwert 8 · Mehrere Ligen 7 · Gleichzeitigkeit 5 · Oberfläche 12 · Handicap 2) |
+| Bestanden | 83 |
 | Fehlgeschlagen | 10 |
 | Blockiert | 0 |
 | Bestätigte Fehler | 17 (davon 11 behoben, siehe 2b, 2d und 2f) |
@@ -418,6 +418,32 @@ In der Oberfläche nachgesehen: der Superadmin trägt einen eigenen Chip und sie
 Rollenknöpfe, ein gewöhnlicher Admin sieht keinen einzigen davon. «Startwert» steht nur bei
 Leuten ohne angefangene Karte. Dass die Liste anbot, den Superadmin zum Admin zu machen,
 fiel dabei auf und ist behoben.
+
+---
+
+## 2h. Mehrere Ligen nebeneinander — was davon trägt
+
+Der Umbau der anderen Sitzung ist am 14.11. eingecheckt. Auf die Frage, ob sich damit
+mehrere Ligen gleichzeitig betreiben lassen und womit jemand darin startet, gibt
+`qa11-mehrere-ligen.mjs` eine gemessene Antwort: **7 PASS / 0 FAIL**.
+
+- Eine zweite Liga lässt sich anlegen, während die erste läuft — eigener Liga-Code, eigene
+  Wochen, eigene Tabelle. Die alte Sperre («Es läuft schon eine Saison») ist weg.
+- Beitreten geht mit dem Konto, das es schon gibt (`POST /api/seasons/join`), und der Knopf
+  darf zweimal gedrückt werden: beim zweiten Mal 200 statt eines zweiten Platzes.
+- **Der Startwert kommt aus dem Outdoor-Handicap**, halbiert nach `startFactor`: 20.0
+  draussen → 10.0 in der neuen Liga, unabhängig davon, wo der Spieler in der ersten Liga
+  gerade steht.
+- **Oder aus einer anderen Liga**, wenn man das so einstellt (`handicapFrom`). Geprüft mit
+  verschobenem Stand, damit beide Wege unterscheidbar sind: in Liga eins auf 7.5 gesetzt,
+  die neue Liga startet mit 7.5 statt mit den 10.0 aus dem Outdoor-Handicap. Eine Preseason
+  wird damit zur Eichphase für die Saison danach.
+- Die Ligen bleiben getrennt: eine Korrektur in der einen bewegt die andere nicht, jede
+  Tabelle rechnet für sich, und wer in einer Liga nicht mitspielt, bekommt 403.
+
+Was damit **nicht** gesagt ist: der Umschalter in der Oberfläche, überlappende Wochen und
+Termine, der Kalender über Ligen hinweg und Playoffs in zwei Ligen gleichzeitig sind
+ungeprüft. Siehe Abschnitt 5.
 
 ---
 
@@ -1140,6 +1166,13 @@ Zweiter Durchgang vom 13. November (`qa6` bis `qa9`):
 | TC-72 | Startwert setzen, solange keine Karte angefangen ist | PASS |
 | TC-73 | Startwert mit angefangener Karte → 409 | PASS |
 | TC-74 | Indoor-Handicap bleibt auch danach änderbar | PASS |
+| TC-75 | Zweite Liga anlegen, während die erste läuft | PASS |
+| TC-76 | Mit demselben Konto einer zweiten Liga beitreten | PASS |
+| TC-77 | Startwert der zweiten Liga = halbes Outdoor-Handicap | PASS |
+| TC-78 | Die erste Liga bleibt davon unberührt | PASS |
+| TC-79 | Liga übernimmt das Handicap aus einer anderen (7.5 statt 10) | PASS |
+| TC-80 | Jede Liga hat ihre eigene Tabelle | PASS |
+| TC-81 | Fremde Liga ansehen → 403 | PASS |
 | UI-09 | Termine, Clubhaus, Profil, Woche bauen sich auf | PASS |
 | UI-10 | Spielerseite | PASS (vorher FAIL — BUG-16) |
 
@@ -1168,10 +1201,12 @@ Nach dem Durchgang vom 13. November bleibt offen:
   pausieren, Wochen verschieben mit bereits gespielten Wochen.
 - **Nachzügler** (`joinedWeek`): ab Woche X aufgenommen, 0 Punkte für die verpassten
   Wochen. Ausgeschiedene sind geprüft (TC-45, TC-46).
-- **Der angefangene Umbau auf mehrere Ligen** aus der anderen Sitzung: `?season=`,
-  Mitgliedsprüfung bei fremden Ligen, `api/seasons/join.ts`. Er ist nicht fertig und
-  übersetzt nicht (BUG-16) — geprüft wurde er darum nicht, auch nicht in den Teilen, die
-  schon laufen.
+- **Der Umbau auf mehrere Ligen** (eingecheckt am 14.11. als `c414511` und `9d5d8b2`) ist
+  nur in seinem Kern geprüft — siehe 2h: zwei Ligen nebeneinander, Beitritt mit bestehendem
+  Konto, Startwert aus dem Outdoor-Handicap oder aus einer anderen Liga, getrennte Tabellen,
+  Mitgliedsprüfung. **Nicht** geprüft sind der Umschalter in der Oberfläche, zwei Ligen mit
+  überlappenden Wochen und Terminen, der Kalender über Ligen hinweg, Playoffs in zwei Ligen
+  gleichzeitig und was `?season=` an jedem einzelnen Endpunkt tut.
 - **Dauerlast**: zwanzig Spieler, zehn Wochen, gleichzeitig. Die Antwortzeiten in der
   Entwicklungsumgebung liegen bei ein bis zwei Sekunden pro Abfrage; ob das an Neon, an
   Vite oder an der Zahl der Einzelabfragen liegt, hat dieser Durchgang nicht untersucht.
@@ -1276,6 +1311,7 @@ node scripts/qa/seed-playoffs8.mjs && node scripts/qa/qa7-handicap-admin.mjs  # 
 node scripts/qa/seed-playoffs8.mjs && node scripts/qa/qa8-nebenwege.mjs       # Termine, Clubhaus, Konten
 node scripts/qa/seed-playoffs8.mjs && node scripts/qa/qa9-gleichzeitig.mjs    # zwei Finger, ein Knopf
 node scripts/qa/seed-playoffs8.mjs && node scripts/qa/qa10-rollen.mjs      # Superadmin, Startwert
+node scripts/qa/seed-playoffs8.mjs && node scripts/qa/qa11-mehrere-ligen.mjs # zwei Ligen nebeneinander
 ```
 
 Die alte Regression läuft jetzt ebenfalls in der getrennten Datenbank:
