@@ -48,7 +48,18 @@ export function ScoreEntry({ weekId, data }: { weekId: string; data: LeagueData 
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [savedAt, setSavedAt] = useState<number | null>(null)
-  const fileInput = useRef<HTMLInputElement>(null)
+  /*
+   * Zwei Felder für denselben Zweck.
+   *
+   * `capture` sagt dem Handy: nimm die Kamera, und zwar sofort — die Galerie
+   * taucht dann gar nicht erst auf. Das ist der schnelle Weg, solange man noch
+   * am Simulator steht. Wer die Karte später eintippt, hat den Abschlussbild-
+   * schirm aber längst in den Aufnahmen, und für den braucht es ein Feld ohne
+   * `capture`. Ein Feld für beides gibt es nicht: das Attribut steht im Markup,
+   * nicht im Klick.
+   */
+  const cameraInput = useRef<HTMLInputElement>(null)
+  const galleryInput = useRef<HTMLInputElement>(null)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   /* Die Karte holen oder anfangen. */
@@ -131,6 +142,10 @@ export function ScoreEntry({ weekId, data }: { weekId: string; data: LeagueData 
       setError(err instanceof ApiError ? err.message : 'Das Bild konnte nicht geladen werden.')
     } finally {
       setBusy(false)
+      /* Zurücksetzen, sonst meldet dasselbe Bild beim zweiten Mal keine
+         Änderung — und wer nach einem Fehler noch einmal dieselbe Datei
+         wählt, drückt ins Leere. */
+      event.target.value = ''
     }
   }
 
@@ -226,14 +241,36 @@ export function ScoreEntry({ weekId, data }: { weekId: string; data: LeagueData 
           {round.screenshotId && <span className="chip chip--green">liegt vor</span>}
         </div>
         <p className="muted small">
-          Fotografier den Abschlussbildschirm ab, auf dem alle Namen stehen. Ohne Beleg lässt sich
-          die Karte nicht abgeben.
+          Der Abschlussbildschirm, auf dem alle Namen stehen — frisch abfotografiert oder aus den
+          Aufnahmen gewählt, wenn du ihn schon hast. Ohne Beleg lässt sich die Karte nicht abgeben.
+          {round.screenshotId ? ' Ein neues Bild ersetzt das alte.' : ''}
         </p>
         {image && <img className="proof-preview" src={image} alt="Beleg" />}
-        <button className="btn btn--ghost" onClick={() => fileInput.current?.click()} disabled={busy}>
-          {round.screenshotId ? 'Anderes Foto' : 'Foto aufnehmen'}
-        </button>
-        <input ref={fileInput} type="file" accept="image/*" capture="environment" hidden onChange={pickImage} />
+        <div className="row">
+          <button
+            className="btn btn--ghost"
+            onClick={() => cameraInput.current?.click()}
+            disabled={busy}
+          >
+            Foto aufnehmen
+          </button>
+          <button
+            className="btn btn--ghost"
+            onClick={() => galleryInput.current?.click()}
+            disabled={busy}
+          >
+            Aus der Galerie
+          </button>
+        </div>
+        <input
+          ref={cameraInput}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          hidden
+          onChange={pickImage}
+        />
+        <input ref={galleryInput} type="file" accept="image/*" hidden onChange={pickImage} />
       </div>
 
       <div className="card stack">
