@@ -74,8 +74,15 @@ async function show(req: VercelRequest, res: VercelResponse) {
     ORDER BY u.name
   `) as any[]
 
+  /* Ob ein Bild der Simulator-Einstellungen hinterlegt ist — nur das Ja oder
+     Nein, das Bild selbst holt der Screen erst, wenn er es zeigt. */
+  const setup = (await sql`
+    SELECT note FROM setup_shots WHERE season_id = ${season.id}
+  `) as any[]
+
   json(res, 200, {
     seasons: brief,
+    setupShot: setup[0] ? { note: setup[0].note } : null,
     season: {
       id: season.id,
       name: season.name,

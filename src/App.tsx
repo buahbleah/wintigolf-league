@@ -117,14 +117,14 @@ export default function App() {
       return (
         <CourseEntry
           matchId={segments[2]}
-          data={league.data ?? { season: null, weeks: [], players: [] }}
+          data={league.data ?? { season: null, weeks: [], players: [], setupShot: null }}
           onSaved={league.reload}
         />
       )
     }
 
     if (screen === 'kurs' && segments[1]) {
-      return <CourseEntry weekId={segments[1]} data={league.data ?? { season: null, weeks: [], players: [] }} onSaved={league.reload} />
+      return <CourseEntry weekId={segments[1]} data={league.data ?? { season: null, weeks: [], players: [], setupShot: null }} onSaved={league.reload} />
     }
 
     if (screen === 'admin') {
@@ -142,7 +142,7 @@ export default function App() {
       return <AdminHome data={league.data} onChange={league.reload} />
     }
 
-    const empty = { season: null, weeks: [], players: [] }
+    const empty = { season: null, weeks: [], players: [], setupShot: null }
 
     if (screen === 'woche') {
       if (league.loading && !league.data) return <Loading />

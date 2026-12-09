@@ -131,6 +131,22 @@ selben Zeit durchgelassen hätte. Von einer fremden Liga siehst du die belegte
 Zeit und den Liganamen, aber keine Namen: dass das Gerät besetzt ist, geht alle
 an, wer dort spielt nicht.
 
+## Was der Admin je Liga hinterlegt
+
+**Ein Bild der Simulator-Einstellungen.** Die Regelseite sagt, was gilt — am
+Simulator steht man aber vor einem GSPro-Menü und nicht vor der Regelseite.
+Darum legt der Admin unter Einstellungen einen Screenshot ab (Gimmie, Wind,
+Greens, Tee), und alle sehen ihn bei der Woche, zugeklappt unter «So stellst du
+den Simulator ein». Das Bild liegt wie die Belege in der Datenbank, nicht in
+einem offenen Speicher: es sieht nur, wer in der Liga mitspielt.
+
+**Startwerte aus einer anderen Liga.** Am Ende einer Preseason steht ein
+Handicap, das näher an der Wahrheit liegt als die halbierte Schätzung aus dem
+Outdoor-Wert — beim Eröffnen der nächsten Liga stand es aber noch nicht fest.
+`POST /api/admin/adopt-handicaps` holt es nach: wer in beiden Ligen mitspielt,
+bekommt den Stand der Quelle als neuen Startwert, danach rechnet der Motor
+durch. Gespielte Runden ändern sich nicht, jede hält ihr eigenes Handicap.
+
 ## Ausprobieren, ohne etwas kaputtzumachen
 
 Die Liga läuft auf einer echten Datenbank mit echten Konten. Zum Ausprobieren

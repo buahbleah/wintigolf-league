@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { api, ApiError } from '@/net/api'
 import { SETTING_GROUPS, type LeagueSettings, type SettingField } from '@/core/settings'
+import { SetupShot } from '@/screens/admin/SetupShot'
+import { AdoptHandicaps } from '@/screens/admin/AdoptHandicaps'
 import type { Season } from '@/state/league'
 
 /**
@@ -63,6 +65,10 @@ export function SettingsScreen({ season, onSaved }: { season: Season; onSaved: (
           gespielt wurden.
         </p>
       </div>
+
+      <SetupShot season={season} onChange={onSaved} />
+
+      <AdoptHandicaps season={season} onDone={onSaved} />
 
       {SETTING_GROUPS.map((group) => (
         <div className="card stack" key={group.title}>

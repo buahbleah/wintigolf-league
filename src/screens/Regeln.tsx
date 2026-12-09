@@ -75,7 +75,7 @@ export function Regeln({ data }: { data: LeagueData }) {
         <Rule label="Wer wählt" value="jede Woche ein anderer Spieler" />
         <Rule
           label="Frist"
-          value={`${settings.coursePickLeadDays} Tag${settings.coursePickLeadDays === 1 ? '' : 'e'} vor Wochenbeginn, danach wählt der Admin`}
+          value={`soll ${settings.coursePickLeadDays} Tag${settings.coursePickLeadDays === 1 ? '' : 'e'} vor Wochenbeginn stehen — nachtragen geht bis die Woche vorbei ist`}
         />
         <Rule label="Länge" value={`${settings.minLengthM} bis ${settings.maxLengthM} Meter`} />
         <Rule

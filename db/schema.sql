@@ -355,3 +355,18 @@ CREATE UNIQUE INDEX IF NOT EXISTS notifications_dedupe_key ON notifications (ded
 -- Match und nicht an der Woche: in derselben Runde können zwei Paarungen auf
 -- verschiedenen Plätzen spielen.
 ALTER TABLE matches ADD COLUMN IF NOT EXISTS course_id uuid REFERENCES courses(id) ON DELETE SET NULL;
+
+-- Ein Bild der Simulator-Einstellungen, das der Admin je Liga hinterlegt:
+-- Gimmie, Wind, Greens, Tees — damit alle gleich einstellen und nicht jeder
+-- nach eigenem Gutdünken. Eines pro Liga; ein neues ersetzt das alte. Es liegt
+-- wie die Belege in der Datenbank und nicht in einem offenen Speicher, also
+-- sieht es nur, wer angemeldet ist.
+CREATE TABLE IF NOT EXISTS setup_shots (
+  season_id uuid PRIMARY KEY REFERENCES seasons(id) ON DELETE CASCADE,
+  mime text NOT NULL DEFAULT 'image/jpeg',
+  bytes bytea NOT NULL,
+  byte_size int NOT NULL,
+  note text,
+  uploaded_by uuid REFERENCES users(id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);

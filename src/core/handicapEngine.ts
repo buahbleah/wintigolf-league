@@ -61,8 +61,17 @@ export interface ManualCorrection {
 /**
  * Die WHS-Tabelle für kurze Historien (Rule 5.2a): wie viele der tiefsten
  * Differentials zählen und was danach noch abgezogen wird.
+ *
+ * Nach WHS beginnt die Tabelle bei drei Runden; darunter gibt es dort gar kein
+ * Handicap. Für eine Liga über vier oder zehn Wochen ist das zu spät: nach
+ * Woche 1 hat jeder genau eine Runde, und es bewegte sich wochenlang nichts.
+ * Darum zählen hier die erste und die zweite Runde nach derselben Regel wie
+ * die dritte — tiefstes Differential minus 2.0. Das Handicap steht damit ab
+ * der ersten bestätigten Karte und wandert von da an weiter.
  */
 const WHS_TABLE: Record<number, { take: number; adjust: number }> = {
+  1: { take: 1, adjust: -2 },
+  2: { take: 1, adjust: -2 },
   3: { take: 1, adjust: -2 },
   4: { take: 1, adjust: -1 },
   5: { take: 1, adjust: 0 },
@@ -89,7 +98,7 @@ function round1(value: number): number {
 
 /** Der Index aus einer Reihe von Differentials, nach WHS. */
 export function indexFromDifferentials(differentials: number[]): number | null {
-  if (differentials.length < 3) return null
+  if (differentials.length === 0) return null
   const recent = differentials.slice(-20)
   const rule = WHS_TABLE[Math.min(recent.length, 20)]
   const lowest = [...recent].sort((a, b) => a - b).slice(0, rule.take)
@@ -165,7 +174,9 @@ export function replaySeason(
     } else {
       const measured = indexFromDifferentials(differentials)
       if (measured === null) {
-        // Unter drei Runden gibt es nach WHS noch kein Handicap: es bleibt stehen.
+        /* Ohne ein einziges Differential lässt sich nichts messen. Das kann in
+           dieser Schleife nicht vorkommen — die laufende Runde ist immer dabei
+           —, aber die Funktion darf null liefern, also steht der Fall hier. */
         steps.push({
           weekNumber: round.weekNumber,
           before,

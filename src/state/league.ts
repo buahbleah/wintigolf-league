@@ -61,6 +61,8 @@ export interface LeagueData {
   season: Season | null
   weeks: Week[]
   players: LeaguePlayer[]
+  /** Hinterlegt der Admin ein Bild der Simulator-Einstellungen? */
+  setupShot: { note: string | null } | null
 }
 
 /**
@@ -85,7 +87,12 @@ export function useLeague(userId: string | null) {
     }
     try {
       const res = await api.get<LeagueData>('/api/seasons')
-      setData({ season: res.season, weeks: res.weeks ?? [], players: res.players ?? [] })
+      setData({
+        season: res.season,
+        weeks: res.weeks ?? [],
+        players: res.players ?? [],
+        setupShot: res.setupShot ?? null,
+      })
       setError(null)
     } catch (err) {
       setError((err as Error).message)

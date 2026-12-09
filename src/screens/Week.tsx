@@ -153,6 +153,22 @@ export function Week({ data }: { data: LeagueData }) {
                 {settings.practiceRounds ? 'Proberunden erlaubt' : 'keine Proberunden'} · nie
                 allein spielen
               </p>
+              {/*
+                Die Zeile darüber sagt, was gilt. Das Bild zeigt, wie es im
+                Menü aussieht — am Simulator ist das der Unterschied zwischen
+                "weiss ich" und "stelle ich gleich richtig ein".
+              */}
+              {data.setupShot && data.season && (
+                <details className="setup-fold">
+                  <summary>So stellst du den Simulator ein</summary>
+                  {data.setupShot.note && <p className="muted small">{data.setupShot.note}</p>}
+                  <img
+                    className="setup-shot"
+                    src={`/api/seasons/setup-shot?season=${encodeURIComponent(data.season.id)}`}
+                    alt="Die Einstellungen am Simulator"
+                  />
+                </details>
+              )}
               <button className="btn btn--quiet" onClick={() => navigate('/regeln')}>
                 Alle Regeln
               </button>

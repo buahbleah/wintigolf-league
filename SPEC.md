@@ -122,10 +122,11 @@ das gespielt wird).
   gespielt.
 - **Ein Eingriff des Admins setzt den Motor neu an.** Ab der nächsten Runde
   gilt der gesetzte Wert; die Runden davor bleiben im Verlauf stehen, zählen
-  für die Messung aber nicht mehr mit. Der Motor misst wieder selber, sobald
-  nach dem Eingriff drei Runden beisammen sind. Nur so hält eine Korrektur —
-  nähme er die alten Runden weiter, zöge er das Handicap binnen dreier Runden
-  dorthin zurück, wo es vorher stand, und genau das wollte der Admin ja nicht.
+  für die Messung aber nicht mehr mit. Der Motor misst ab der ersten Runde nach
+  dem Eingriff wieder selber, bewegt den gesetzten Wert aber wie immer um
+  höchstens die erlaubte Spanne. Nur so hält eine Korrektur — nähme er die alten
+  Runden weiter, zöge er das Handicap binnen dreier Runden dorthin zurück, wo es
+  vorher stand, und genau das wollte der Admin ja nicht.
 - In der **Eichphase** bewegt ein Eingriff auch den Startwert, denn dort wird
   auf ihm gespielt. Danach bleibt der Startwert stehen: eine Korrektur gilt ab
   jetzt und schreibt nicht die halbe Saison um.
@@ -148,11 +149,17 @@ Differential = (113 / Slope) x (korrigiertes Brutto - Course Rating)
 
 Das korrigierte Brutto deckelt jedes Loch bei **Netto-Doppelbogey**, ein
 Totalschaden verzerrt also nichts. Das Indoor-Handicap ist der Schnitt der
-tiefsten Differentials nach der WHS-Tabelle für kurze Historien:
+tiefsten Differentials nach der WHS-Tabelle für kurze Historien.
+
+Die offizielle Tabelle beginnt bei drei Runden; darunter gibt es nach WHS gar
+kein Handicap. Hier zählen die erste und die zweite Runde nach derselben Regel
+wie die dritte. Über eine Saison von vier oder zehn Wochen wäre der offizielle
+Einstieg zu spät: Nach Woche 1 hat jeder genau eine Runde, und es bewegte sich
+wochenlang nichts.
 
 | Runden | verwendet | Korrektur |
 | --- | --- | --- |
-| 3 | tiefstes 1 | −2.0 |
+| 1–3 | tiefstes 1 | −2.0 |
 | 4 | tiefstes 1 | −1.0 |
 | 5 | tiefstes 1 | — |
 | 6 | Schnitt der 2 tiefsten | −1.0 |

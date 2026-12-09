@@ -494,3 +494,31 @@
   margin-top: 1px;
   accent-color: var(--green);
 }
+
+/* ------------------------------------------- Bild der Simulator-Einstellungen */
+
+.setup-shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--space-3);
+  background: var(--surface-raised);
+}
+
+/*
+ * Zugeklappt, damit die Wochenseite nicht jedes Mal ein grosses Bild zeigt —
+ * gebraucht wird es einmal, am Simulator, vor der ersten Runde.
+ */
+.setup-fold > summary {
+  cursor: pointer;
+  padding: var(--space-2) 0;
+  color: var(--green);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.setup-fold > summary::marker {
+  color: var(--ink-faint);
+}

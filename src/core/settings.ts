@@ -231,11 +231,11 @@ export const SETTING_GROUPS: { title: string; note?: string; fields: SettingFiel
       },
       {
         key: 'coursePickLeadDays',
-        label: 'Kurswahl bis (Tage vorher)',
+        label: 'Kurs soll stehen (Tage vorher)',
         kind: 'number',
         min: 0,
         max: 14,
-        hint: '1 heisst: Sonntag 23:59 vor der eigenen Woche.',
+        hint: 'Nur ein Soll: nachtragen geht, solange die Woche läuft.',
       },
     ],
   },

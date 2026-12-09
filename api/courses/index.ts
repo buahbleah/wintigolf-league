@@ -84,7 +84,7 @@ async function create(req: VercelRequest, res: VercelResponse) {
 
   const weekId = match ? String(match.week_id) : requireString(input.weekId, 'Die Woche', 40)
   const weeks = (await sql`
-    SELECT id, number, starts_at, course_id, picker_id FROM weeks
+    SELECT id, number, starts_at, ends_at, course_id, picker_id FROM weeks
     WHERE id = ${weekId} AND season_id = ${season.id}
   `) as any[]
   if (!weeks[0]) throw new HttpError(404, 'Diese Woche gibt es nicht.')
@@ -100,13 +100,21 @@ async function create(req: VercelRequest, res: VercelResponse) {
     if (!isAdmin) throw new HttpError(403, 'Den Kurs im Playoff trägt der Admin ein.')
   } else if (!isAdmin) {
     if (week.picker_id !== user.id) throw new HttpError(403, 'Diese Woche gehört jemand anderem.')
-    const deadline = new Date(
-      new Date(week.starts_at).getTime() - settings.coursePickLeadDays * 86400_000,
-    )
-    if (Date.now() > deadline.getTime()) {
+    /*
+     * Bis die Woche vorbei ist, nicht bis sie anfängt.
+     *
+     * Hier stand die Frist `Wochenbeginn minus coursePickLeadDays`: wer sie
+     * verpasste, kam gar nicht mehr an die Eingabe, und der Kurs musste über
+     * den Admin laufen, während die Woche schon lief und niemand spielen
+     * konnte. Der Vorlauf bleibt als Soll — er steht in den Regeln und sagt,
+     * wann der Kurs stehen sollte —, aber er sperrt nicht mehr zu. Zu ist
+     * erst, wenn die Woche um ist: danach wäre ein neuer Kurs eine Runde,
+     * die niemand mehr spielen kann.
+     */
+    if (Date.now() > new Date(week.ends_at).getTime()) {
       throw new HttpError(
         403,
-        'Die Frist für die Kurswahl ist vorbei — jetzt kann nur noch der Admin eintragen.',
+        'Diese Woche ist vorbei — einen Kurs trägt jetzt nur noch der Admin nach.',
       )
     }
   }

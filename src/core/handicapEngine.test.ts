@@ -17,9 +17,13 @@ function rounds(values: { week: number; points: number; diff: number }[]) {
 }
 
 describe('WHS-Tabelle für kurze Historien', () => {
-  it('gibt unter drei Runden noch kein Handicap', () => {
-    expect(indexFromDifferentials([12.0])).toBeNull()
-    expect(indexFromDifferentials([12.0, 14.0])).toBeNull()
+  it('rechnet schon ab der ersten Runde wie bei dreien', () => {
+    expect(indexFromDifferentials([12.0])).toBe(10)
+    expect(indexFromDifferentials([12.0, 14.0])).toBe(10)
+  })
+
+  it('gibt ohne Runde gar nichts', () => {
+    expect(indexFromDifferentials([])).toBeNull()
   })
 
   it('nimmt bei drei Runden das tiefste minus 2.0', () => {
@@ -56,7 +60,7 @@ describe('WHS-Tabelle für kurze Historien', () => {
 })
 
 describe('Eine Saison durchrechnen, WHS', () => {
-  it('lässt das Handicap stehen, bis drei Runden da sind', () => {
+  it('bewegt sich schon nach der ersten Runde', () => {
     const steps = replaySeason(
       12.3,
       rounds([
@@ -65,11 +69,13 @@ describe('Eine Saison durchrechnen, WHS', () => {
       ]),
       whs,
     )
-    expect(steps.map((s) => s.after)).toEqual([12.3, 12.3])
-    expect(steps[0].reason).toContain('zu wenige Runden')
+    // Runde 1: 15 − 2.0 = 13.0, das sind 0.7 mehr und damit innerhalb der
+    // Spanne. Runde 2: das tiefere Differential zählt, 13 − 2.0 = 11.0.
+    expect(steps.map((s) => s.after)).toEqual([13, 11])
+    expect(steps[0].reason).toContain('Schnitt der besten')
   })
 
-  it('bewegt sich ab der dritten Runde, aber höchstens um die erlaubte Spanne', () => {
+  it('deckelt auch die erste Runde auf die erlaubte Spanne', () => {
     const steps = replaySeason(
       12.3,
       rounds([
@@ -81,9 +87,10 @@ describe('Eine Saison durchrechnen, WHS', () => {
     )
     // Gemessen wären 20 − 2 = 18.0, das sind 5.7 mehr. Nach oben gilt auch in
     // der Eichphase die einfache Spanne von 2.0 — eine schlechte Runde soll ein
-    // Handicap nicht aufblähen.
-    expect(steps[2].after).toBe(14.3)
-    expect(steps[2].reason).toContain('auf +2.0 gedeckelt')
+    // Handicap nicht aufblähen. Also in Zweierschritten bis dorthin.
+    expect(steps[0].after).toBe(14.3)
+    expect(steps[0].reason).toContain('auf +2.0 gedeckelt')
+    expect(steps.map((s) => s.after)).toEqual([14.3, 16.3, 18])
   })
 
   /**
@@ -172,9 +179,10 @@ describe('Eine Saison durchrechnen, WHS', () => {
     )
     // Es klettert jede Runde weiter nach oben, statt vom Soft Cap bei einem
     // falschen Startwert festgehalten zu werden — in Zweierschritten, denn
-    // nach oben gilt die normale Spanne auch in der Eichphase.
-    expect(steps[steps.length - 1].after).toBe(16)
-    expect(steps.map((s) => s.after)).toEqual([8, 8, 10, 12, 14, 16])
+    // nach oben gilt die normale Spanne auch in der Eichphase. Und es fängt
+    // sofort an, nicht erst ab der dritten Runde.
+    expect(steps[steps.length - 1].after).toBe(20)
+    expect(steps.map((s) => s.after)).toEqual([10, 12, 14, 16, 18, 20])
 
     // Und nach ein paar Runden mehr steht es dort, wo gespielt wird.
     const longer = replaySeason(
@@ -315,16 +323,17 @@ describe('Ein Eingriff des Admins', () => {
     expect(gemessen).not.toBe(15)
   })
 
-  it('lässt den gesetzten Wert stehen, bis wieder drei Runden beisammen sind', () => {
+  it('setzt nach dem Eingriff auf dem gesetzten Wert an', () => {
     const elf = [...zehn, { weekNumber: 11, points: 36, differential: 8 }]
     const steps = replaySeason(10, elf, whs, { value: 15, afterRounds: 10 })
-    // Die elfte Runde ist nach dem Eingriff die erste: zu wenig zum Messen.
+    /* Die elfte Runde ist nach dem Eingriff die erste und zählt jetzt sofort:
+       8 − 2.0 = 6.0. Von 15 herunter sind das neun Punkte, erlaubt sind zwei. */
     expect(steps[10].before).toBe(15)
-    expect(steps[10].after).toBe(15)
-    expect(steps[10].reason).toContain('zu wenige Runden')
+    expect(steps[10].after).toBe(13)
+    expect(steps[10].reason).toContain('gedeckelt')
   })
 
-  it('misst nach drei neuen Runden wieder selber — ohne die alten', () => {
+  it('misst nach dem Eingriff nur noch die neuen Runden — ohne die alten', () => {
     const dreizehn = [
       ...zehn,
       { weekNumber: 11, points: 20, differential: 26 },
@@ -332,9 +341,10 @@ describe('Ein Eingriff des Admins', () => {
       { weekNumber: 13, points: 20, differential: 26 },
     ]
     const steps = replaySeason(10, dreizehn, whs, { value: 15, afterRounds: 10 })
-    /* Nur die drei neuen Differentials zählen: 26 − 2.0 = 24, gedeckelt auf
-       +2.0 pro Runde. Die alten Achter dürfen nicht mehr mitreden. */
-    expect(steps[12].after).toBe(17)
+    /* Nur die neuen Differentials zählen: 26 − 2.0 = 24, gedeckelt auf +2.0
+       pro Runde, also 15 → 17 → 19 → 21. Die alten Achter dürfen nicht mehr
+       mitreden. */
+    expect(steps.slice(10).map((s) => s.after)).toEqual([17, 19, 21])
     expect(steps[12].reason).toContain('gedeckelt')
   })
 
