@@ -56,6 +56,25 @@ export interface StandingsOptions {
   droppedWeeks: number
   /** Wochen, deren Deadline vorbei ist — dort zählt eine fehlende Karte als 0. */
   closedWeeks: number[]
+  /**
+   * Wie viele Wochen schon angefangen haben. Fehlt der Wert, gilt die ganze
+   * Saison — so verhalten sich ältere Aufrufe wie bisher.
+   */
+  startedWeeks?: number
+}
+
+/**
+ * Wie viele Wochen gerade zählen.
+ *
+ * Das Streichresultat wächst mit: In Woche 3 zählen die besten zwei, in Woche 4
+ * die besten drei. Vorher stand hier die volle Saisonlänge, und damit griff die
+ * Streichung erst am Schluss — mitten in der Saison schleppte eine verpasste
+ * Woche ihre null Punkte wochenlang mit, obwohl sie am Ende weggefallen wäre.
+ * Die Tabelle zeigte also eine Reihenfolge, die so nie zustande kommen würde.
+ */
+export function countingWeeks(options: StandingsOptions): number {
+  const bisher = Math.min(options.startedWeeks ?? options.weeks, options.weeks)
+  return Math.max(1, bisher - options.droppedWeeks)
 }
 
 /** Die Tabelle. */
@@ -80,9 +99,13 @@ export function standings(players: PlayerInput[], options: StandingsOptions): St
       }
     }
 
-    // So viele Wochen zählen, wie es Ergebnisse gibt — höchstens aber die
-    // Wochenzahl abzüglich der Streichresultate.
-    const counting = Math.min(values.length, Math.max(1, options.weeks - options.droppedWeeks))
+    /*
+     * So viele Wochen zählen, wie es Ergebnisse gibt — höchstens aber die
+     * bisher gespielten abzüglich der Streichresultate. Wer weniger Ergebnisse
+     * hat als die Grenze, behält alle: ein spät Dazugekommener verliert nichts,
+     * er hat ja ohnehin weniger Wochen hinter sich.
+     */
+    const counting = Math.min(values.length, countingWeeks(options))
     const ranked = [...values].sort((a, b) => b.points - a.points)
     const counted = ranked.slice(0, counting)
     const dropped = ranked.slice(counting)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { powerRankings, standings, type PlayerInput } from './standings'
+import { countingWeeks, powerRankings, standings, type PlayerInput } from './standings'
 
 function player(
   name: string,
@@ -28,6 +28,74 @@ describe('Tabelle', () => {
     expect(table[0].total).toBe(72)
     expect(table[1].total).toBe(70)
     expect(table[0].droppedWeeks).toEqual([])
+  })
+
+  /*
+   * Das Streichresultat wächst mit den gespielten Wochen. Vorher griff es erst
+   * am Saisonende: Wer in Woche 2 nicht konnte, schleppte seine null Punkte
+   * bis Woche 10 mit, obwohl sie dort weggefallen wären — die Tabelle zeigte
+   * eine Reihenfolge, die so nie zustande gekommen wäre.
+   */
+  describe('Streichresultat während der Saison', () => {
+    it('zählt in Woche 3 die besten zwei', () => {
+      expect(countingWeeks({ weeks: 4, droppedWeeks: 1, closedWeeks: [], startedWeeks: 3 })).toBe(2)
+    })
+
+    it('zählt in Woche 4 die besten drei', () => {
+      expect(countingWeeks({ weeks: 4, droppedWeeks: 1, closedWeeks: [], startedWeeks: 4 })).toBe(3)
+    })
+
+    it('lässt ohne Angabe alles wie bisher', () => {
+      expect(countingWeeks({ weeks: 10, droppedWeeks: 2, closedWeeks: [] })).toBe(8)
+    })
+
+    it('fällt nie unter eine Woche', () => {
+      expect(countingWeeks({ weeks: 4, droppedWeeks: 1, closedWeeks: [], startedWeeks: 1 })).toBe(1)
+    })
+
+    it('streicht die verpasste Woche sofort, nicht erst am Schluss', () => {
+      // Woche 1 nicht abgegeben, Woche 2 und 3 gespielt. In Woche 3 zählen zwei.
+      const table = standings([player('Anna', [[2, 36], [3, 34]])], {
+        weeks: 4,
+        droppedWeeks: 1,
+        closedWeeks: [1, 2, 3],
+        startedWeeks: 3,
+      })
+      expect(table[0].droppedWeeks).toEqual([1])
+      expect(table[0].countedWeeks).toEqual([2, 3])
+      expect(table[0].total).toBe(70)
+    })
+
+    it('streicht bei drei gespielten Runden die schlechteste', () => {
+      const table = standings([player('Beat', [[1, 30], [2, 36], [3, 34]])], {
+        weeks: 4,
+        droppedWeeks: 1,
+        closedWeeks: [1, 2, 3],
+        startedWeeks: 3,
+      })
+      expect(table[0].droppedWeeks).toEqual([1])
+      expect(table[0].total).toBe(70)
+    })
+
+    it('stellt den Verpasser mit dem Mitspieler gleich', () => {
+      const table = standings(
+        [player('Anna', [[2, 36], [3, 34]]), player('Beat', [[1, 30], [2, 36], [3, 34]])],
+        { weeks: 4, droppedWeeks: 1, closedWeeks: [1, 2, 3], startedWeeks: 3 },
+      )
+      expect(table[0].total).toBe(table[1].total)
+    })
+
+    it('nimmt einem spät Dazugekommenen nichts weg', () => {
+      // Erst ab Woche 3 dabei, also nur ein Ergebnis — das zählt.
+      const table = standings([player('Carla', [[3, 32]], { joinedWeek: 3 })], {
+        weeks: 4,
+        droppedWeeks: 1,
+        closedWeeks: [1, 2, 3],
+        startedWeeks: 3,
+      })
+      expect(table[0].total).toBe(32)
+      expect(table[0].droppedWeeks).toEqual([])
+    })
   })
 
   it('streicht am Ende die schlechtesten Wochen', () => {

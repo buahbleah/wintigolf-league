@@ -76,8 +76,12 @@ export function Liga({ data, loading }: { data: LeagueData | null; loading: bool
         <span className="eyebrow">{season.name}</span>
         <h1>Liga</h1>
         <p className="lede">
+          {/* Die Zahl, die gerade gilt — das Streichresultat wächst mit den
+              gespielten Wochen, und die Tabelle darunter rechnet so. */}
           {season.settings.weeks} Wochen · die besten{' '}
-          {Math.max(1, season.settings.weeks - season.settings.droppedWeeks)} zählen ·{' '}
+          {ranks?.season?.countingWeeks ??
+            Math.max(1, season.settings.weeks - season.settings.droppedWeeks)}{' '}
+          zählen ·{' '}
           {players.filter((p) => p.status === 'active').length} Spieler
           {season.status === 'draft' && ' · noch nicht gestartet'}
           {season.pausedAt && ' · pausiert'}

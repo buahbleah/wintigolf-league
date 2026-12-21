@@ -5,7 +5,7 @@ import { requireUser } from '../_lib/auth.js'
 import { requestSeason, settingsOf } from '../_lib/season.js'
 import { courseCard } from '../_lib/rounds.js'
 import { scoreRound } from '../../src/core/scoring.js'
-import { powerRankings, standings, type PlayerInput } from '../../src/core/standings.js'
+import { countingWeeks, powerRankings, standings, type PlayerInput } from '../../src/core/standings.js'
 
 /**
  * Tabelle und Power Rankings.
@@ -33,7 +33,7 @@ export default handler(['GET'], async (req: VercelRequest, res: VercelResponse) 
   `) as any[]
 
   const weeks = (await sql`
-    SELECT id, number, ends_at, status, course_id FROM weeks
+    SELECT id, number, starts_at, ends_at, status, course_id FROM weeks
     WHERE season_id = ${season.id} AND kind = 'regular'
     ORDER BY number
   `) as any[]
@@ -42,6 +42,19 @@ export default handler(['GET'], async (req: VercelRequest, res: VercelResponse) 
   const closedWeeks = weeks
     .filter((w) => w.status === 'closed' || new Date(w.ends_at).getTime() < now)
     .map((w) => w.number)
+
+  /*
+   * Wie viele Wochen schon angefangen haben. Daran hängt, wie viele zählen:
+   * Das Streichresultat soll mitwachsen und nicht erst am Saisonende greifen.
+   */
+  const startedWeeks = weeks.filter((w) => new Date(w.starts_at).getTime() <= now).length
+
+  const optionen = {
+    weeks: settings.weeks,
+    droppedWeeks: settings.droppedWeeks,
+    closedWeeks,
+    startedWeeks,
+  }
 
   /* Alle Karten der Saison, einmal geholt und hier ausgewertet. Bei zwölf
      Spielern und zehn Wochen sind das keine hundertzwanzig Zeilen. */
@@ -105,15 +118,13 @@ export default handler(['GET'], async (req: VercelRequest, res: VercelResponse) 
       status: season.status,
       weeks: settings.weeks,
       droppedWeeks: settings.droppedWeeks,
-      countingWeeks: Math.max(1, settings.weeks - settings.droppedWeeks),
+      /* Die Zahl, die gerade gilt — nicht die vom Saisonende. */
+      countingWeeks: countingWeeks(optionen),
       closedWeeks,
+      startedWeeks,
       engine: settings.engine,
     },
-    table: standings(input, {
-      weeks: settings.weeks,
-      droppedWeeks: settings.droppedWeeks,
-      closedWeeks,
-    }),
+    table: standings(input, optionen),
     power: powerRankings(input),
   })
 })
