@@ -70,7 +70,7 @@ api/            Vercel-Funktionen
   weeks/        Kurszuteilung pro Woche
   courses/      Kurs eintragen, GSPro-Kursliste, Scorecard auslesen, Kurssuche
   rounds/       Karte anfangen, eintragen, Beleg, abgeben, bestätigen
-  standings/    Tabelle und Power Rankings
+  standings/    Tabelle, Platzpunkte-Wertung und Power Rankings
   playoffs/     Bracket setzen und ansehen
   matches/      Stechen, kampflos, Admin-Entscheid
   slots/        Termine am Simulator

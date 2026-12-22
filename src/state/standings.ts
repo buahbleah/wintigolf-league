@@ -15,6 +15,8 @@ export interface StandingsData {
     engine: 'whs' | 'congu' | 'average'
   } | null
   table: StandingRow[]
+  /** Dieselbe Saison nach Platzpunkten. */
+  placement: StandingRow[]
   power: PowerRow[]
 }
 

@@ -1,6 +1,7 @@
 import { navigate } from '@/state/router'
 import type { LeagueData } from '@/state/league'
 import { countingWeeks, ROUND_LABELS } from '@/core/settings'
+import { DEFAULT_PLACEMENT } from '@/core/standings'
 
 /**
  * Die Regelseite.
@@ -57,6 +58,11 @@ export function Regeln({ data }: { data: LeagueData }) {
         <Rule
           label="Gewertet"
           value={`die besten ${countingWeeks(settings)} — ${settings.droppedWeeks} Streichresultate`}
+        />
+        <Rule label="Tabelle" value="Netto-Stableford, aufaddiert" />
+        <Rule
+          label="Zweite Wertung"
+          value={`Platzpunkte: ${DEFAULT_PLACEMENT.base} fürs Antreten, ${DEFAULT_PLACEMENT.spread} nach Anteil des geschlagenen Feldes — Tagessieger ${DEFAULT_PLACEMENT.base + DEFAULT_PLACEMENT.spread}, Tagesletzter ${DEFAULT_PLACEMENT.base}, unabhängig von der Teilnehmerzahl. Läuft neben der Tabelle her und entscheidet nichts.`}
         />
         <Rule label="Abgabeschluss" value={`Sonntag ${settings.deadlineHour}:59`} />
         <Rule label="Verpasste Woche" value="null Punkte" />

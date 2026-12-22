@@ -110,7 +110,10 @@ export function standings(players: PlayerInput[], options: StandingsOptions): St
     const counted = ranked.slice(0, counting)
     const dropped = ranked.slice(counting)
 
-    const total = counted.reduce((sum, v) => sum + v.points, 0)
+    /* Gerundet, weil die Platzpunkte Zehntel sind: 11.6 + 15 + 10.2 ergibt in
+       Fliesskomma sonst 36.800000000000004, und das stuende dann so da. Bei
+       ganzen Stableford-Punkten aendert das Runden nichts. */
+    const total = round1(counted.reduce((sum, v) => sum + v.points, 0))
     const played = player.results.length
 
     return {
@@ -248,4 +251,92 @@ function standardDeviation(values: number[]): number {
   const average = values.reduce((sum, v) => sum + v, 0) / values.length
   const variance = values.reduce((sum, v) => sum + (v - average) ** 2, 0) / (values.length - 1)
   return round1(Math.sqrt(variance))
+}
+
+/* ------------------------------------------------------- Platzpunkte */
+
+export interface PlacementOptions {
+  /** Punkte fürs Antreten, unabhängig vom Rang. */
+  base: number
+  /** Punkte, die sich über das Feld verteilen. */
+  spread: number
+}
+
+/**
+ * Drei fürs Antreten, zwölf nach Anteil des geschlagenen Feldes.
+ *
+ * Die drei sind die Stellschraube: Sie entscheiden, was ein Abend wert ist, an
+ * dem man Letzter wird. Bei null wäre Antreten so viel wert wie Fernbleiben,
+ * bei sechs käme ein dreifacher Letzter auf die halbe Siegerpunktzahl — in der
+ * Preseason sind es mit dieser Einstellung knapp ein Viertel.
+ */
+export const DEFAULT_PLACEMENT: PlacementOptions = { base: 3, spread: 12 }
+
+/**
+ * Was ein Platz zahlt.
+ *
+ * Nicht der wievielte du warst zählt, sondern welchen Anteil des Feldes du
+ * geschlagen hast. Dadurch fällt die Teilnehmerzahl aus der Rechnung: Sieger
+ * immer base + spread, Letzter immer base, egal ob drei oder elf antreten.
+ *
+ * Eine feste Leiter (15/12/10/8…) kann das nicht. Dort zahlt der letzte Platz
+ * bei sechs Spielern sechs Punkte und bei elf nur einen — ein dünner Abend
+ * wird zur Goldgrube, und wer immer dabei ist, sammelt fast von selbst die
+ * halbe Siegerpunktzahl ein.
+ */
+export function placementValue(rank: number, field: number, options = DEFAULT_PLACEMENT): number {
+  if (field <= 1) return round1(options.base + options.spread)
+  const beaten = field - 1 - rank
+  return round1(options.base + (options.spread * beaten) / (field - 1))
+}
+
+/**
+ * Rechnet die Netto-Stableford-Punkte einer Saison in Platzpunkte um.
+ *
+ * Danach läuft alles Weitere unverändert: Streichresultate, Wochensiege,
+ * Reihenfolge. Nur die Zahl, auf der sie rechnen, ist eine andere.
+ *
+ * Wer in einer Woche keine Karte hat, bekommt auch keine — ob daraus eine Null
+ * wird, entscheidet wie bisher `standings`, je nachdem ob die Woche vorbei ist.
+ * Genau darin liegt die Belohmung fürs Antreten: Letzter sein gibt `base`,
+ * nicht dabei sein gibt null.
+ */
+export function placementPoints(
+  players: PlayerInput[],
+  weeks: number,
+  options: PlacementOptions = DEFAULT_PLACEMENT,
+): PlayerInput[] {
+  const umgerechnet = new Map<string, Map<number, number>>()
+  for (const player of players) umgerechnet.set(player.userId, new Map())
+
+  for (let week = 1; week <= weeks; week++) {
+    const feld = players
+      .map((player) => ({
+        userId: player.userId,
+        points: player.results.find((r) => r.weekNumber === week)?.points,
+      }))
+      .filter((e): e is { userId: string; points: number } => e.points !== undefined)
+      .sort((a, b) => b.points - a.points)
+
+    /* Gleichstand teilt sich die belegten Plätze — ein geteilter zweiter Platz
+       ist weder der zweite noch der dritte, sondern beides halb. */
+    let i = 0
+    while (i < feld.length) {
+      let j = i
+      while (j + 1 < feld.length && feld[j + 1].points === feld[i].points) j++
+      let summe = 0
+      for (let k = i; k <= j; k++) summe += placementValue(k, feld.length, options)
+      const geteilt = round1(summe / (j - i + 1))
+      for (let k = i; k <= j; k++) umgerechnet.get(feld[k].userId)!.set(week, geteilt)
+      i = j + 1
+    }
+  }
+
+  return players.map((player) => ({
+    ...player,
+    results: player.results.map((result) => ({
+      ...result,
+      points: umgerechnet.get(player.userId)!.get(result.weekNumber) ?? result.points,
+    })),
+  }))
 }

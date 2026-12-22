@@ -5,7 +5,13 @@ import { requireUser } from '../_lib/auth.js'
 import { requestSeason, settingsOf } from '../_lib/season.js'
 import { courseCard } from '../_lib/rounds.js'
 import { scoreRound } from '../../src/core/scoring.js'
-import { countingWeeks, powerRankings, standings, type PlayerInput } from '../../src/core/standings.js'
+import {
+  countingWeeks,
+  placementPoints,
+  powerRankings,
+  standings,
+  type PlayerInput,
+} from '../../src/core/standings.js'
 
 /**
  * Tabelle und Power Rankings.
@@ -18,7 +24,7 @@ export default handler(['GET'], async (req: VercelRequest, res: VercelResponse) 
   const user = await requireUser(req)
   const season = await requestSeason(req, user)
   if (!season) {
-    json(res, 200, { season: null, table: [], power: [] })
+    json(res, 200, { season: null, table: [], placement: [], power: [] })
     return
   }
   const settings = settingsOf(season)
@@ -125,6 +131,10 @@ export default handler(['GET'], async (req: VercelRequest, res: VercelResponse) 
       engine: settings.engine,
     },
     table: standings(input, optionen),
+    /* Dieselbe Saison nach Platzpunkten: drei fuers Antreten, zwoelf nach
+       Anteil des geschlagenen Feldes. Streichresultate und Reihenfolge
+       rechnen danach unveraendert weiter. */
+    placement: standings(placementPoints(input, settings.weeks), optionen),
     power: powerRankings(input),
   })
 })

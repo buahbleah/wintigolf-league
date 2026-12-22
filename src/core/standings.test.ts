@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { countingWeeks, powerRankings, standings, type PlayerInput } from './standings'
+import {
+  countingWeeks,
+  placementPoints,
+  placementValue,
+  powerRankings,
+  standings,
+  type PlayerInput,
+} from './standings'
 
 function player(
   name: string,
@@ -238,5 +245,163 @@ describe('Power Rankings', () => {
       player('Da', [[1, 30]]),
     ])
     expect(power.map((p) => p.name)).toEqual(['Da'])
+  })
+})
+
+describe('Platzpunkte', () => {
+  const opts = { weeks: 3, droppedWeeks: 0, closedWeeks: [1, 2, 3] }
+
+  it('zahlt dem Sieger 15 und dem Letzten 3, egal wie gross das Feld ist', () => {
+    for (const feld of [2, 3, 6, 8, 11, 20]) {
+      expect(placementValue(0, feld)).toBe(15)
+      expect(placementValue(feld - 1, feld)).toBe(3)
+    }
+  })
+
+  it('verteilt dazwischen nach Anteil des geschlagenen Feldes', () => {
+    // Bei sechs Spielern schlaegt der Zweite vier von fuenf: 3 + 12 × 4/5.
+    expect(placementValue(1, 6)).toBe(12.6)
+    expect(placementValue(2, 6)).toBe(10.2)
+    expect(placementValue(3, 6)).toBe(7.8)
+    expect(placementValue(4, 6)).toBe(5.4)
+    // Bei elf ist derselbe Platz mehr wert, weil mehr dahinter liegen.
+    expect(placementValue(3, 11)).toBe(11.4)
+  })
+
+  it('gibt dem einzigen Teilnehmer die volle Punktzahl', () => {
+    expect(placementValue(0, 1)).toBe(15)
+  })
+
+  /**
+   * Der Kern des Vorschlags: Eine feste Leiter zahlt dem Letzten bei sechs
+   * Spielern mehr als bei elf, und damit wird ein duenner Abend zur Goldgrube.
+   */
+  it('macht einen duennen Abend nicht wertvoller als einen vollen', () => {
+    const duenn = placementPoints(
+      [player('A', [[1, 40]]), player('B', [[1, 30]]), player('C', [[1, 20]])],
+      1,
+    )
+    const voll = placementPoints(
+      [
+        player('A', [[1, 40]]),
+        player('B', [[1, 38]]),
+        player('C', [[1, 36]]),
+        player('D', [[1, 34]]),
+        player('E', [[1, 32]]),
+        player('F', [[1, 20]]),
+      ],
+      1,
+    )
+    expect(duenn[2].results[0].points).toBe(3)
+    expect(voll[5].results[0].points).toBe(3)
+  })
+
+  it('belohnt Antreten gegenueber Fernbleiben', () => {
+    const table = standings(
+      placementPoints(
+        [
+          player('Immerda', [[1, 20], [2, 20], [3, 20]]),
+          player('Fehltoft', [[1, 45]]),
+          player('Sieger', [[1, 50], [2, 50], [3, 50]]),
+        ],
+        3,
+      ),
+      opts,
+    )
+    const immerda = table.find((r) => r.userId === 'immerda')!
+    const fehltoft = table.find((r) => r.userId === 'fehltoft')!
+    // Dreimal Letzter: 3 + 3 + 3. Einmal Zweiter, dann nichts: 9 + 0 + 0.
+    expect(immerda.total).toBe(9)
+    expect(fehltoft.total).toBe(9)
+    // Und wer gar nie Letzter wird, liegt klar darueber.
+    expect(table[0].total).toBe(45)
+  })
+
+  /**
+   * Die Gegenprobe zur Sorge, dass ein dreifacher Letzter noch mitspielt: ein
+   * Viertel der Siegerpunkte, nicht die Haelfte.
+   */
+  it('laesst einen dreifachen Letzten nicht in Siegesnaehe kommen', () => {
+    const table = standings(
+      placementPoints(
+        [
+          player('Sieger', [[1, 50], [2, 50], [3, 50]]),
+          player('Mitte', [[1, 35], [2, 35], [3, 35]]),
+          player('Letzter', [[1, 10], [2, 10], [3, 10]]),
+        ],
+        3,
+      ),
+      opts,
+    )
+    const letzter = table.find((r) => r.userId === 'letzter')!
+    expect(letzter.total / table[0].total).toBeCloseTo(0.2, 5)
+  })
+
+  it('belohnt eine Traumrunde nicht staerker als einen knappen Sieg', () => {
+    const knapp = placementPoints([player('A', [[1, 37]]), player('B', [[1, 36]])], 1)
+    const haushoch = placementPoints([player('A', [[1, 49]]), player('B', [[1, 36]])], 1)
+    expect(knapp[0].results[0].points).toBe(15)
+    expect(haushoch[0].results[0].points).toBe(15)
+  })
+
+  it('teilt bei Gleichstand die belegten Plaetze', () => {
+    // Zwei auf Platz 2 und 3 von vier: (11 + 7) / 2.
+    const feld = placementPoints(
+      [
+        player('A', [[1, 40]]),
+        player('B', [[1, 30]]),
+        player('C', [[1, 30]]),
+        player('D', [[1, 20]]),
+      ],
+      1,
+    )
+    expect(feld[1].results[0].points).toBe(9)
+    expect(feld[2].results[0].points).toBe(9)
+    expect(feld[0].results[0].points).toBe(15)
+    expect(feld[3].results[0].points).toBe(3)
+  })
+
+  it('laesst Wochen ohne Karte unberuehrt', () => {
+    const feld = placementPoints([player('A', [[1, 40]]), player('B', [[2, 30]])], 2)
+    expect(feld[0].results).toHaveLength(1)
+    expect(feld[1].results).toHaveLength(1)
+    // Jeder war in seiner Woche allein und damit Sieger.
+    expect(feld[0].results[0].points).toBe(15)
+    expect(feld[1].results[0].points).toBe(15)
+  })
+
+  it('rechnet Streichresultate auf den umgerechneten Punkten', () => {
+    const table = standings(
+      placementPoints(
+        [
+          player('A', [[1, 40], [2, 40], [3, 10]]),
+          player('B', [[1, 30], [2, 30], [3, 30]]),
+        ],
+        3,
+      ),
+      { ...opts, droppedWeeks: 1 },
+    )
+    const a = table.find((r) => r.userId === 'a')!
+    // Woche 3 verloren, also gestrichen: zwei Siege bleiben.
+    expect(a.droppedWeeks).toEqual([3])
+    expect(a.total).toBe(30)
+  })
+
+  it('summiert ohne Fliesskomma-Schwanz', () => {
+    const table = standings(
+      placementPoints(
+        [
+          player('A', [[1, 40], [2, 30], [3, 35]]),
+          player('B', [[1, 35], [2, 40], [3, 30]]),
+          player('C', [[1, 30], [2, 35], [3, 40]]),
+          player('D', [[1, 20], [2, 20], [3, 20]]),
+          player('E', [[1, 10], [2, 10], [3, 10]]),
+          player('F', [[1, 5], [2, 5], [3, 5]]),
+        ],
+        3,
+      ),
+      opts,
+    )
+    for (const row of table) expect(Number.isInteger(row.total * 10)).toBe(true)
   })
 })

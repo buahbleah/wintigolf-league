@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { navigate } from '@/state/router'
 import { useSession } from '@/state/session'
 import { activeWeek, weekState, type LeagueData } from '@/state/league'
@@ -19,6 +20,9 @@ export function Liga({ data, loading }: { data: LeagueData | null; loading: bool
   const { state } = useSession()
   const user = state.user!
   const { data: ranks } = useStandings(user.id)
+  /* Welche der beiden Wertungen gerade dasteht. Die Original-Tabelle ist
+     die der Saison; die Platzpunkte laufen daneben her. */
+  const [wertung, setWertung] = useState<'stableford' | 'platz'>('stableford')
 
   if (loading) {
     return (
@@ -66,7 +70,11 @@ export function Liga({ data, loading }: { data: LeagueData | null; loading: bool
   const current = activeWeek(weeks)
   const currentState = current ? weekState(current) : null
   const myOpenWeeks = weeks.filter((w) => w.picker?.id === user.id && !w.course)
-  const table = ranks?.table ?? []
+  /* Die Saisontabelle bleibt die Saisontabelle. `table` ist, was gerade
+     angezeigt wird — der Verlauf darunter folgt derselben Wahl. */
+  const offiziell = ranks?.table ?? []
+  const table = wertung === 'platz' ? (ranks?.placement ?? []) : offiziell
+  const hatPlatzpunkte = (ranks?.placement ?? []).length > 0
   const power = ranks?.power ?? []
   const mine = table.find((row) => row.userId === user.id)
 
@@ -141,7 +149,24 @@ export function Liga({ data, loading }: { data: LeagueData | null; loading: bool
       <div className="card">
         <div className="card-title">
           <h3>Tabelle</h3>
-          <span className="muted small">Netto-Stableford</span>
+          {hatPlatzpunkte ? (
+            <div className="segmented">
+              <button
+                className={wertung === 'stableford' ? 'is-on' : undefined}
+                onClick={() => setWertung('stableford')}
+              >
+                Stableford
+              </button>
+              <button
+                className={wertung === 'platz' ? 'is-on' : undefined}
+                onClick={() => setWertung('platz')}
+              >
+                Platzpunkte
+              </button>
+            </div>
+          ) : (
+            <span className="muted small">Netto-Stableford</span>
+          )}
         </div>
 
         {table.length === 0 ? (
@@ -173,6 +198,14 @@ export function Liga({ data, loading }: { data: LeagueData | null; loading: bool
           </div>
         )}
 
+        {wertung === 'platz' && (
+          <p className="muted small">
+            Drei Punkte fürs Antreten, zwölf nach Anteil des geschlagenen Feldes.
+            Tagessieger 15, Tagesletzter 3, nicht angetreten 0 — unabhängig davon, wie
+            viele gespielt haben. Die Saison wertet weiter nach Netto-Stableford.
+          </p>
+        )}
+
         {mine && mine.droppedWeeks.length > 0 && (
           <p className="muted small">
             Bei dir gestrichen: Woche {mine.droppedWeeks.join(' und ')}.
@@ -197,7 +230,7 @@ export function Liga({ data, loading }: { data: LeagueData | null; loading: bool
                 points: Array.from({ length: ranks.season!.weeks }, (_, i) => {
                   const value = row.byWeek[i + 1]
                   if (value === null || value === undefined) return null
-                  sum += value
+                  sum = Math.round((sum + value) * 10) / 10
                   return sum
                 }),
                 emphasis:

@@ -250,6 +250,27 @@ Zahlenwerte. Eine Umschaltung wirkt nur auf künftige Runden.
 ## 7. Tabelle und Rankings
 
 - **Saisontabelle**: Summe der Netto-Stableford-Punkte der besten 8 Wochen.
+- **Zweite Wertung — Platzpunkte**: dieselbe Saison, anders gezählt. Pro Woche
+  gibt es `3 + 12 × (geschlagene Spieler) / (Teilnehmer − 1)` — Tagessieger 15,
+  Tagesletzter 3, nicht angetreten 0. Ein Umschalter im Tabellenkopf; die Saison
+  wertet weiter nach Stableford.
+
+  Zwei Dinge macht das anders. Erstens zählt jede Woche gleich viel, egal ob der
+  Kurs 40 oder 25 Punkte hergibt und ob eine Traumrunde dabei war: ein Sieg mit
+  37 ist so viel wert wie einer mit 49. Zweitens fällt die Teilnehmerzahl aus
+  der Rechnung, weil der Anteil des geschlagenen Feldes zählt und nicht der
+  Platz. Eine feste Leiter (15/12/10/8…) kann das nicht — dort zahlt der letzte
+  Platz bei sechs Spielern sechs Punkte und bei elf nur einen, ein dünner Abend
+  wird zur Goldgrube, und wer immer dabei ist, sammelt fast von selbst die halbe
+  Siegerpunktzahl ein.
+
+  Die 3 ist die Stellschraube: Sie entscheidet, was ein Abend wert ist, an dem
+  man Letzter wird. Bei 0 wäre Antreten so viel wert wie Fernbleiben, bei 6 käme
+  ein dreifacher Letzter auf die halbe Siegerpunktzahl. Mit 3 sind es in der
+  Preseason knapp ein Viertel.
+
+  Streichresultate, Wochensiege und Gleichstandsregeln rechnen danach
+  unverändert weiter — die Umrechnung sitzt davor.
 - **Gleichstand**: bessere Einzelrunde → mehr Wochensiege → tieferes
   Indoor-Handicap.
 - **Wochenansicht**: Rangliste der Woche, wer noch nicht abgegeben hat, wer
