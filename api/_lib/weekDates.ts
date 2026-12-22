@@ -2,6 +2,7 @@ import { sql } from './db.js'
 import { HttpError } from './http.js'
 import { checkWeekWindow, WeekWindowError } from '../../src/core/weekWindows.js'
 import { fromZurichDateTime } from '../../src/core/dates.js'
+import { withDefaults } from '../../src/core/settings.js'
 
 /**
  * Die Termine einer Saison verschieben.
@@ -87,11 +88,17 @@ export async function applyWindows(
   /* Wie viele Wochen die Liga gleichzeitig offen hält, holt sich die Prüfung
      selbst: sonst müsste jede Aufrufstelle die Einstellung mitschleppen, und
      eine, die es vergisst, würde überlappende Fenster abweisen, die richtig
-     sind. */
-  const season = (await sql`
+     sind.
+
+     Gelesen wird der **gemischte** Wert, nicht der rohe aus dem JSON. In der
+     Saison steht nur, was vom Standard abweicht — eine Saison, deren Wochen
+     mit `openWeeks: 2` gebaut wurden, hat den Schlüssel dort also womöglich
+     gar nicht stehen. Roh gelesen käme 1 heraus, und die Prüfung wiese
+     ausgerechnet die Fenster ab, die sie selbst erzeugt hat. */
+  const rows = (await sql`
     SELECT settings FROM seasons WHERE id = ${seasonId}
   `) as any[]
-  const openWeeks = Number(season[0]?.settings?.openWeeks) || 1
+  const openWeeks = withDefaults(rows[0]?.settings).openWeeks
 
   try {
     for (const [index, week] of next.entries()) {
