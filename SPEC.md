@@ -2,7 +2,8 @@
 
 Eine Liga für Indoor-Golf am Simulator (Garmin R50 mit GSPro). Zehn Wochen,
 jede Woche ein anderer Kurs, Netto-Stableford gegen ein Handicap, das sich nach
-jeder Runde bewegt. Danach Playoffs im Matchplay.
+jeder Runde bewegt. Danach Playoffs im Matchplay, best of three über drei
+Neuner.
 
 Dieses Dokument ist die Abmachung. Was hier steht, wird gebaut; was hier nicht
 steht, wird nicht gebaut, ohne dass es vorher hier landet. Die Regelseite der
@@ -18,10 +19,22 @@ App speist sich aus denselben Werten.
   **pausieren** — alle Folgewochen rücken automatisch nach.
 - Standardfenster: **Montag 00:00 bis Sonntag 23:59** (Europe/Zurich). Der
   Upload muss innerhalb des Fensters passieren.
+- **Zwei Wochen gleichzeitig offen** (Einstellung `openWeeks`, Standard 2):
+  Jede Woche läuft 14 Tage, es beginnt aber trotzdem jede Woche eine neue — die
+  Fenster überlappen sich um eine Woche. Wer einen Kurs nicht schafft, holt ihn
+  in der Folgewoche nach und spielt dann eben zwei Plätze. Der Takt bleibt: Woche
+  3 beginnt sieben Tage nach Woche 2, egal wie lange die noch läuft. Die letzte
+  Woche ragt dadurch über das Saisonende hinaus — gewollt, sonst hätte
+  ausgerechnet sie als einzige kein Nachholfenster. Bei `openWeeks: 1` löst
+  wie früher eine Woche die andere ab.
 - Der Admin kann **Beginn und Einreichetermin jeder Woche auf die Minute
   setzen** und die ganze Saison auf einen anderen Start verschieben — auch
-  wenn sie schon läuft. Zwei Wochen dürfen sich dabei nie überlappen, und ein
-  Fenster lässt keine Karte draussen, die schon abgegeben wurde.
+  wenn sie schon läuft. Die Wochen müssen dabei in der Reihenfolge ihrer
+  Nummern stehen (Woche 3 beginnt nach Woche 2 und endet vor Woche 4), und ein
+  Fenster lässt keine Karte draussen, die schon abgegeben wurde. Überlappen
+  dürfen sie, solange `openWeeks` grösser als 1 ist — zu welcher Woche eine
+  Runde gehört, entscheidet nicht der Zeitpunkt, sondern die Karte selbst: der
+  Spieler wählt die Woche beim Anlegen.
 - **Verpasste Woche = 0 Punkte.** Gewertet werden die **besten 8 von 10**
   Wochen, die zwei schlechtesten fallen weg.
 - Eine Runde zählt nur über **18 Löcher**. Neun-Loch-Runden gibt es nicht.
@@ -153,7 +166,9 @@ das gespielt wird).
   Abweichung höchstens ein Zehntel.
 - Eine **gespielte** Runde passt das Handicap an, auch wenn sie später als
   Streichresultat aus der Tabelle fällt. Eine **verpasste** Woche ändert
-  nichts. Playoff-Runden zählen fürs Handicap mit.
+  nichts. Playoff-Runden zählen fürs Handicap mit — die **Entscheidungsneun**
+  nicht: Neun Löcher gegen ein Rating für achtzehn ergeben kein Differential,
+  das etwas bedeutet.
 
 ### Verfahren A — Schnitt der letzten Runden (Standard)
 
@@ -283,20 +298,56 @@ Zahlenwerte. Eine Umschaltung wirkt nur auf künftige Runden.
 
 ## 8. Playoffs
 
-- Nach Woche 10. Teilnehmerzahl im Admin-Menü: **Top 4** oder **Top 8**.
+- Nach Woche 10. Teilnehmerzahl im Admin-Menü: **Top 2**, **Top 4**, **Top 6**
+  oder **Top 8**.
 - Seeding nach Saisontabelle, Bracket so, dass 1 und 2 sich frühestens im
-  Finale treffen (1–8, 4–5, 3–6, 2–7).
-- **Eine Woche pro Playoff-Runde**, gleiche Deadline-Logik.
-- Gespielt wird **Matchplay** über 18 Löcher. Beide tragen ihre eigene Karte
-  ein und bestätigen sich gegenseitig wie immer; das Resultat (z. B. "3&2")
-  **rechnet die App Loch für Loch selber aus**.
-- Schläge nach **vollem Handicap-Unterschied** (100 %), verteilt nach
-  Stroke-Index.
-- Den Kurs trägt im Playoff der **Admin** ein, dieselben Kursregeln wie in der
-  Saison. Anders als in der Grundsaison wählt ihn nicht ein Spieler: ab dem
+  Finale treffen (bei acht: 1–8, 4–5, 3–6, 2–7).
+- **Top 6 mit Freilos**: Platz 1 und 2 setzen die erste Runde aus und steigen
+  direkt im Halbfinal ein. Platz 3 bis 6 spielen über Kreuz um die zwei freien
+  Plätze: **3 gegen 6** und **4 gegen 5**.
+  - Wer im Halbfinal auf wen trifft, entscheidet nicht die Bracket-Position,
+    sondern das **Handicap**: Von den zwei Aufsteigern spielt der mit dem
+    **höheren** Indoor-Handicap gegen die Nummer 1, der andere gegen die
+    Nummer 2. Gerechnet wird mit dem Handicap von jetzt, nicht mit dem vom
+    Saisonstart. Ohne Handicap gilt man als der Schwächere; bei Gleichstand
+    entscheidet die schlechtere Setznummer.
+  - Das ist der zweite Teil der Belohnung fürs Freilos: ausgeruht und gegen
+    den, der auf dem Papier weiter weg ist.
+- **Eine Woche pro Playoff-Runde**, gleiche Deadline-Logik. Playoff-Wochen
+  bekommen dasselbe längere Fenster wie die Grundsaison (`openWeeks`), laufen
+  aber **nacheinander** statt überlappend — der Halbfinal kann nicht beginnen,
+  solange der Viertelfinal offen ist.
+
+### Der Modus: best of three über drei Neuner
+
+- Ein Playoff-Match ist **Matchplay über drei Neuner**, nicht über achtzehn
+  Löcher am Stück:
+  1. **Front 9** des ersten Platzes
+  2. **Back 9** desselben Platzes
+  3. **Front oder Back eines zweiten Platzes** — nur, wenn es nach den ersten
+     zwei nicht 2:0 steht
+- **Zwei gewonnene Neuner entscheiden.** Steht es nach Front und Back 2:0, ist
+  das Match fertig und die dritte Neun wird gar nicht gespielt.
+- Eine **geteilte Neun zählt für niemanden**. 1:0 bei zwei geteilten Neunern
+  gewinnt die Serie; 0:0 nach allen dreien geht ins Stechen.
+- Front und Back stehen auf **einer** Achtzehner-Karte des ersten Platzes
+  (Segment `main`), die beide ohnehin eintragen. Die Entscheidungsneun ist
+  eine **eigene Neun-Karte** des zweiten Platzes (Segment `decider`) — darum
+  darf es in einer Playoff-Woche ausnahmsweise zwei Karten pro Spieler geben.
+- Beide tragen ihre eigene Karte ein und bestätigen sich gegenseitig wie immer;
+  das Resultat jeder Neun (z. B. "3&2") **rechnet die App Loch für Loch selber
+  aus**.
+- Schläge: pro Neun der **halbe Handicap-Unterschied**, kaufmännisch gerundet,
+  verteilt nach dem Stroke-Index **dieser neun Löcher** (1 bis 9 umgerechnet).
+  Über achtzehn Löcher am Stück wäre es der volle Unterschied — auf der halben
+  Runde bekäme der Schwächere sonst die ganzen Schläge.
+- Den Kurs trägt im Playoff der **Admin** ein, beide: den für Front und Back,
+  und — erst wenn es ihn braucht — den zweiten für die Entscheidungsneun. Es
+  müssen **verschiedene Plätze** sein. Dieselben Kursregeln wie in der Saison.
+  Anders als in der Grundsaison wählt den Kurs nicht ein Spieler: ab dem
   Halbfinal steht erst kurz vorher fest, wer antritt.
 - Die **Setznummer reist mit** — wer weiterkommt, behält sie bis in den Final.
-- Gleichstand nach 18 Löchern: **Stechen ab Loch 1**.
+- Gleichstand nach allen drei Neunern: **Stechen ab Loch 1**.
 - Kommt ein Match nicht zustande, kommt der höher gesetzte Spieler weiter; der
   Admin kann das überschreiben.
 - **Spiel um Platz 3**: Schalter im Admin-Menü.

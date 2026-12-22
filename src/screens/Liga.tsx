@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { navigate } from '@/state/router'
 import { useSession } from '@/state/session'
-import { activeWeek, weekState, type LeagueData } from '@/state/league'
+import { openWeeksNow, weekState, type LeagueData } from '@/state/league'
 import { useStandings } from '@/state/standings'
 import { formatRange, timeLeft, zurichIsoDate } from '@/core/dates'
 import { Mark } from '@/ui/Brand'
@@ -67,8 +67,10 @@ export function Liga({ data, loading }: { data: LeagueData | null; loading: bool
   }
 
   const { season, weeks, players } = data
-  const current = activeWeek(weeks)
-  const currentState = current ? weekState(current) : null
+  /* Hält die Liga zwei Wochen gleichzeitig offen, stehen hier auch zwei
+     Kacheln — sonst wüsste niemand, dass der Kurs von letzter Woche noch
+     nachzuholen ist. */
+  const laufende = openWeeksNow(weeks)
   const myOpenWeeks = weeks.filter((w) => w.picker?.id === user.id && !w.course)
   /* Die Saisontabelle bleibt die Saisontabelle. `table` ist, was gerade
      angezeigt wird — der Verlauf darunter folgt derselben Wahl. */
@@ -123,27 +125,34 @@ export function Liga({ data, loading }: { data: LeagueData | null; loading: bool
         </button>
       )}
 
-      {current && (
-        <button className="card week-teaser" onClick={() => navigate('/woche')}>
-          <span className="week-no">{current.number}</span>
-          <span className="stack stack--tight" style={{ flex: 1, gap: 2, textAlign: 'left' }}>
-            <strong>{current.course ? current.course.name : 'Kurs noch offen'}</strong>
-            <span className="muted small">
-              {currentState === 'open'
-                ? timeLeft(current.endsAt)
-                : formatRange(
-                    zurichIsoDate(new Date(current.startsAt)),
-                    zurichIsoDate(new Date(current.endsAt)),
-                  )}
-              {' · '}
-              {current.submitted} abgegeben
+      {laufende.map((week) => {
+        const state = weekState(week)
+        return (
+          <button
+            key={week.id}
+            className="card week-teaser"
+            onClick={() => navigate('/woche')}
+          >
+            <span className="week-no">{week.number}</span>
+            <span className="stack stack--tight" style={{ flex: 1, gap: 2, textAlign: 'left' }}>
+              <strong>{week.course ? week.course.name : 'Kurs noch offen'}</strong>
+              <span className="muted small">
+                {state === 'open'
+                  ? timeLeft(week.endsAt)
+                  : formatRange(
+                      zurichIsoDate(new Date(week.startsAt)),
+                      zurichIsoDate(new Date(week.endsAt)),
+                    )}
+                {' · '}
+                {week.submitted} abgegeben
+              </span>
             </span>
-          </span>
-          <span className={currentState === 'open' ? 'chip chip--green' : 'chip'}>
-            {currentState === 'open' ? 'läuft' : 'kommt'}
-          </span>
-        </button>
-      )}
+            <span className={state === 'open' ? 'chip chip--green' : 'chip'}>
+              {state === 'open' ? 'läuft' : 'kommt'}
+            </span>
+          </button>
+        )
+      })}
 
       {/* ------------------------------------------------------- Tabelle */}
       <div className="card">

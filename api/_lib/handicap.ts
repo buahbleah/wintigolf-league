@@ -33,13 +33,18 @@ export async function recomputeHandicap(
 
   /* Alle bestätigten Runden in Wochenreihenfolge. Unbestätigte zählen für die
      Tabelle vorläufig mit, fürs Handicap aber nicht — dort wäre eine spätere
-     Ablehnung sonst nicht mehr einzufangen. */
+     Ablehnung sonst nicht mehr einzufangen.
+
+     Die Entscheidungsneun eines Playoff-Matches bleibt ganz draussen: Sie hat
+     neun Löcher, und ein Differential aus neun Löchern gegen ein Rating für
+     achtzehn ist keine Zahl, die irgendetwas bedeutet. */
   const rounds = (await sql`
     SELECT r.id, r.course_id, r.handicap_index, w.number AS week_number,
            coalesce(r.confirmed_at, r.created_at) AS counted_at
     FROM rounds r
     JOIN weeks w ON w.id = r.week_id
     WHERE r.season_id = ${season.id} AND r.user_id = ${userId} AND r.status = 'confirmed'
+      AND r.segment = 'main'
     ORDER BY w.number, r.created_at
   `) as any[]
 

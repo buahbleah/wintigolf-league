@@ -91,6 +91,8 @@ export function roundPayload(loaded: Awaited<ReturnType<typeof loadRound>>) {
     courseName: row.course_name,
     tee: row.tee,
     status: row.status,
+    /* 'main' oder 'decider' — die Entscheidungsneun eines Playoff-Matches. */
+    segment: (row.segment ?? 'main') as 'main' | 'decider',
     markerId: row.marker_id,
     markerName: row.marker_name,
     confirmedAt: row.confirmed_at,

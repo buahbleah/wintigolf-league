@@ -35,7 +35,20 @@ interface RoundPayload {
  * Gespeichert wird im Hintergrund, während man tippt. Wer mitten in der Runde
  * das Handy weglegt, findet die halbe Karte wieder.
  */
-export function ScoreEntry({ weekId, data }: { weekId: string; data: LeagueData }) {
+export function ScoreEntry({
+  weekId,
+  segment = 'main',
+  data,
+}: {
+  weekId: string
+  /**
+   * Die Entscheidungsneun eines Playoff-Matches ist eine zweite Karte in
+   * derselben Woche — neun Löcher auf dem zweiten Platz.
+   */
+  segment?: 'main' | 'decider'
+  data: LeagueData
+}) {
+  const istEntscheidung = segment === 'decider'
   const { state } = useSession()
   const me = state.user!
   const week = data.weeks.find((w) => w.id === weekId)
@@ -67,7 +80,7 @@ export function ScoreEntry({ weekId, data }: { weekId: string; data: LeagueData 
     let cancelled = false
     ;(async () => {
       try {
-        const res = await api.post<{ round: RoundPayload }>('/api/rounds', { weekId })
+        const res = await api.post<{ round: RoundPayload }>('/api/rounds', { weekId, segment })
         if (cancelled) return
         setRound(res.round)
         setMarkerId(res.round.markerId ?? '')
@@ -81,10 +94,10 @@ export function ScoreEntry({ weekId, data }: { weekId: string; data: LeagueData 
     return () => {
       cancelled = true
     }
-  }, [weekId])
+  }, [weekId, segment])
 
   const card = useMemo(() => {
-    if (!round || !week?.course) return null
+    if (!round) return null
     const holes = round.holes.map((hole) => {
       const value = strokes[hole.number] ?? null
       const net = value === null ? null : value - hole.received
@@ -97,7 +110,7 @@ export function ScoreEntry({ weekId, data }: { weekId: string; data: LeagueData 
       points: holes.reduce((sum, h) => sum + h.points, 0),
       played: holes.filter((h) => h.strokes !== null).length,
     }
-  }, [round, strokes, week])
+  }, [round, strokes])
 
   /** Speichert kurz nach dem letzten Tipper, nicht bei jedem einzelnen. */
   function scheduleSave(next: Record<number, number | null>) {
@@ -186,10 +199,17 @@ export function ScoreEntry({ weekId, data }: { weekId: string; data: LeagueData 
   return (
     <div className="page page--entry">
       <div className="page-head">
-        <span className="eyebrow">Woche {week.number}</span>
-        <h1>{week.course.name}</h1>
+        <span className="eyebrow">
+          Woche {week.number}
+          {istEntscheidung ? ' · Entscheidungsneun' : ''}
+        </span>
+        {/* Platz und Par stehen in der Karte selbst, nicht in der Woche: die
+            Entscheidungsneun läuft auf einem anderen Platz als Front und Back. */}
+        <h1>{round.courseName ?? week.course.name}</h1>
         <p className="lede">
-          {week.course.tee} · Par {week.course.par} · du spielst {round.playingHandicap} Schläge vor
+          {round.tee ?? week.course.tee} · Par{' '}
+          {round.holes.reduce((sum, hole) => sum + hole.par, 0)} · du spielst{' '}
+          {round.playingHandicap} Schläge vor
           {round.handicapIndex !== null && ` (Handicap ${round.handicapIndex.toFixed(1)})`}
         </p>
       </div>

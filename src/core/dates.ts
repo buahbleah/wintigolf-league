@@ -134,19 +134,44 @@ export interface WeekWindow {
  * `pauseAfter` nimmt Wochennummern, nach denen eine Woche Pause eingelegt wird —
  * damit lassen sich die Feiertage überspringen, ohne dass jede Woche einzeln
  * verschoben werden muss.
+ *
+ * `openWeeks` macht die Fenster länger, ohne den Takt zu ändern: Bei 2 dauert
+ * jede Woche vierzehn Tage, die nächste beginnt trotzdem nach sieben. Es
+ * stehen dann immer zwei Kurse offen, und wer einen verpasst, holt ihn in der
+ * Folgewoche nach. Die letzte Woche ragt dadurch über das Saisonende hinaus —
+ * gewollt, sonst hätte ausgerechnet sie als einzige kein Nachholfenster.
  */
 export function buildWeeks(options: {
   startDate: string
   weeks: number
   deadlineHour?: number
   pauseAfter?: number[]
+  openWeeks?: number
+  /**
+   * Takt in Wochen: nach wie vielen Wochen die nächste beginnt. Standard 1.
+   *
+   * In der Grundsaison beginnt jede Woche eine neue, auch wenn die Fenster
+   * vierzehn Tage offen sind — das ist der Sinn der Sache. Im Playoff geht
+   * das nicht: Der Halbfinal kann nicht laufen, solange der Viertelfinal
+   * nicht entschieden ist. Dort ist der Takt so lang wie das Fenster.
+   */
+  strideWeeks?: number
 }): WeekWindow[] {
-  const { startDate, weeks, deadlineHour = 23, pauseAfter = [] } = options
+  const {
+    startDate,
+    weeks,
+    deadlineHour = 23,
+    pauseAfter = [],
+    openWeeks = 1,
+    strideWeeks = 1,
+  } = options
+  const länge = Math.max(1, Math.round(openWeeks)) * 7
+  const takt = Math.max(1, Math.round(strideWeeks)) * 7
   const out: WeekWindow[] = []
   let cursor = startDate
 
   for (let number = 1; number <= weeks; number++) {
-    const endDate = addDays(cursor, 6)
+    const endDate = addDays(cursor, länge - 1)
     out.push({
       number,
       startDate: cursor,
@@ -154,7 +179,7 @@ export function buildWeeks(options: {
       startsAt: fromZurichDate(cursor, 0, 0),
       endsAt: fromZurichDate(endDate, deadlineHour, 59),
     })
-    cursor = addDays(cursor, pauseAfter.includes(number) ? 14 : 7)
+    cursor = addDays(cursor, pauseAfter.includes(number) ? takt + 7 : takt)
   }
   return out
 }

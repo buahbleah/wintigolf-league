@@ -171,6 +171,7 @@ async function create(req: VercelRequest, res: VercelResponse) {
     startDate,
     weeks: settings.weeks,
     deadlineHour: settings.deadlineHour,
+    openWeeks: settings.openWeeks,
   })
   // Alle Wochen in einer Anweisung statt in zehn Rundreisen.
   await sql`

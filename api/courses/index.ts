@@ -70,11 +70,15 @@ async function create(req: VercelRequest, res: VercelResponse) {
    * verschiedenen Plätzen spielen.
    */
   const matchId = input.matchId ? requireString(input.matchId, 'Das Match', 40) : null
+  /* Ein Playoff-Match hat zwei Plätze: den für Front und Back, und den für
+     die Entscheidungsneun. Welcher gemeint ist, sagt `matchSlot`. */
+  const matchSlot = input.matchSlot === 'decider' ? 'decider' : 'main'
+  const deciderNine = input.deciderNine === 'back' ? 'back' : 'front'
   let match: any = null
   if (matchId) {
     const found = (await sql`
       SELECT m.id, m.week_id, m.home_id, m.away_id, m.home_seed, m.away_seed, m.course_id,
-             w.starts_at
+             m.decider_course_id, w.starts_at
       FROM matches m JOIN weeks w ON w.id = m.week_id
       WHERE m.id = ${matchId} AND m.season_id = ${season.id}
     `) as any[]
@@ -154,7 +158,14 @@ async function create(req: VercelRequest, res: VercelResponse) {
    * Stroke-Index genau dieses Kurses; tauscht man ihn darunter weg, stimmt
    * rückwirkend keine Rechnung mehr.
    */
-  const replacing: string | null = match ? (match.course_id ?? null) : (week.course_id ?? null)
+  /* Welcher Eintrag hier ersetzt wird: bei der Entscheidungsneun der zweite
+     Platz, sonst der erste. Verwechselt man das, räumt eine Neun-Wahl die
+     angefangenen Achtzehner-Karten weg. */
+  const replacing: string | null = match
+    ? matchSlot === 'decider'
+      ? (match.decider_course_id ?? null)
+      : (match.course_id ?? null)
+    : (week.course_id ?? null)
   if (replacing) {
     const played = (await sql`
       SELECT count(*)::int AS n FROM rounds
@@ -212,7 +223,21 @@ async function create(req: VercelRequest, res: VercelResponse) {
     ) AS t(n, p, si, len)
   `
 
-  if (match) {
+  if (match && matchSlot === 'decider') {
+    /* Der zweite Platz. Er darf nicht derselbe sein wie der erste — sonst
+       entschiede eine dritte Neun auf demselben Platz, und genau das soll
+       die Entscheidungsneun ja vermeiden. */
+    if (match.course_id && String(match.course_id) === String(courseId)) {
+      throw new HttpError(
+        409,
+        'Die Entscheidungsneun läuft auf einem anderen Platz als Front und Back.',
+      )
+    }
+    await sql`
+      UPDATE matches SET decider_course_id = ${courseId}, decider_nine = ${deciderNine}
+      WHERE id = ${match.id}
+    `
+  } else if (match) {
     await sql`UPDATE matches SET course_id = ${courseId} WHERE id = ${match.id}`
     // Die Woche bekommt denselben Kurs, solange sie noch keinen hat — damit die
     // Wochenansicht etwas anzeigen kann.

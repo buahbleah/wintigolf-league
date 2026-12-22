@@ -26,15 +26,23 @@ interface HoleRow {
 export function CourseEntry({
   weekId,
   matchId,
+  matchSlot = 'main',
   data,
   onSaved,
 }: {
   weekId?: string
   /** Im Playoff hängt der Kurs am Match, nicht an der Woche. */
   matchId?: string
+  /**
+   * Welcher der beiden Plätze eines Playoff-Matches gemeint ist: der für Front
+   * und Back ('main') oder der für die Entscheidungsneun ('decider').
+   */
+  matchSlot?: 'main' | 'decider'
   data: LeagueData
   onSaved: () => void
 }) {
+  const istEntscheidung = matchSlot === 'decider'
+  const [nine, setNine] = useState<'front' | 'back'>('front')
   const [matchWeekId, setMatchWeekId] = useState<string | null>(null)
   const [opponent, setOpponent] = useState<string | null>(null)
 
@@ -365,6 +373,8 @@ export function CourseEntry({
       await api.post('/api/courses', {
         weekId: matchId ? undefined : effectiveWeekId,
         matchId,
+        matchSlot,
+        deciderNine: istEntscheidung ? nine : undefined,
         name,
         tee,
         courseRating: rating,
@@ -388,6 +398,16 @@ export function CourseEntry({
   }
 
   if (!week) {
+    /* Beim Playoff-Kurs steht die Woche im Match, und das wird erst geholt.
+       Solange das läuft, ist «diese Woche gibt es nicht» schlicht falsch — es
+       weiss nur noch niemand, welche es ist. */
+    if (matchId && !matchWeekId) {
+      return (
+        <div className="page center">
+          <span className="spinner" style={{ margin: '0 auto' }} />
+        </div>
+      )
+    }
     return (
       <div className="page">
         <div className="empty">Diese Woche gibt es nicht.</div>
@@ -402,12 +422,39 @@ export function CourseEntry({
           Woche {week.number}
           {opponent ? ' · ' + opponent : ''}
         </span>
-        <h1>Kurs eintragen</h1>
+        <h1>{istEntscheidung ? 'Zweiter Platz eintragen' : 'Kurs eintragen'}</h1>
         <p className="lede">
           {formatRange(zurichIsoDate(new Date(week.startsAt)), zurichIsoDate(new Date(week.endsAt)))}
           {week.picker && ` · gewählt von ${week.picker.name}`}
         </p>
       </div>
+
+      {istEntscheidung && (
+        <div className="card stack">
+          <div className="card-title">
+            <h3>Welche Neun</h3>
+          </div>
+          <p className="muted small">
+            Die dritte Neun läuft auf diesem zweiten Platz. Front oder Back — alle
+            achtzehn Löcher braucht es hier trotzdem, weil der Stroke-Index der
+            ganzen Karte entscheidet, wo die Schläge fallen.
+          </p>
+          <div className="segmented">
+            <button
+              className={nine === 'front' ? 'is-on' : undefined}
+              onClick={() => setNine('front')}
+            >
+              Front 9
+            </button>
+            <button
+              className={nine === 'back' ? 'is-on' : undefined}
+              onClick={() => setNine('back')}
+            >
+              Back 9
+            </button>
+          </div>
+        </div>
+      )}
 
       {settings && (
         <div className="notice">

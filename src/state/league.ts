@@ -124,3 +124,18 @@ export function activeWeek(weeks: Week[], now = Date.now()): Week | null {
   if (open) return open
   return weeks.find((w) => weekState(w, now) === 'upcoming') ?? null
 }
+
+/**
+ * Alle Wochen, die gerade offen sind.
+ *
+ * Hält die Liga zwei Wochen gleichzeitig offen, stehen zwei Kurse zur Wahl —
+ * dann reicht `activeWeek` nicht mehr, die gibt nur die erste zurück. Ist keine
+ * offen, steht hier die nächste, die kommt, damit der Bildschirm nicht leer
+ * bleibt.
+ */
+export function openWeeksNow(weeks: Week[], now = Date.now()): Week[] {
+  const open = weeks.filter((w) => weekState(w, now) === 'open')
+  if (open.length) return open
+  const next = weeks.find((w) => weekState(w, now) === 'upcoming')
+  return next ? [next] : []
+}

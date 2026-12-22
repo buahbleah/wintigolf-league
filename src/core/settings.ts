@@ -19,6 +19,18 @@ export interface LeagueSettings {
   /** Wie viele der schlechtesten Wochen gestrichen werden. */
   droppedWeeks: number
   /**
+   * Wie viele Wochen gleichzeitig offen sind.
+   *
+   * Bei 1 löst eine Woche die andere ab, wie bisher. Bei 2 läuft jede Woche
+   * vierzehn Tage, beginnt aber trotzdem jede Woche eine neue — es stehen
+   * also immer zwei Kurse offen. Wer eine Woche nicht schafft, holt sie in
+   * der nächsten nach und spielt dann eben zwei Plätze.
+   *
+   * Das Fenster wächst, der Takt bleibt: Woche 3 beginnt sieben Tage nach
+   * Woche 2, egal wie lange die noch läuft.
+   */
+  openWeeks: number
+  /**
    * Wochen, in denen noch auf dem Startwert gespielt wird (Eichphase).
    *
    * Standard ist 0 — beim Schnitt-Verfahren braucht es sie nicht mehr. Sie war
@@ -112,6 +124,7 @@ export interface LeagueSettings {
 export const DEFAULT_SETTINGS: LeagueSettings = {
   weeks: 10,
   droppedWeeks: 2,
+  openWeeks: 2,
   calibrationWeeks: 0,
   maxPlayers: 12,
   weekStartsOn: 1,
@@ -168,7 +181,9 @@ export function countingWeeks(settings: LeagueSettings): number {
 /** Playoff-Runden, von der ersten bis zum Final. */
 export function playoffRounds(settings: LeagueSettings): string[] {
   const names: string[] = []
-  if (settings.playoffSize >= 8) names.push('quarter')
+  /* Bei sechs heisst die erste Runde auch `quarter` — es sind nur zwei
+     Paarungen, weil eins und zwei ein Freilos haben. */
+  if (settings.playoffSize >= 6) names.push('quarter')
   if (settings.playoffSize >= 4) names.push('semi')
   names.push('final')
   return names
@@ -209,6 +224,14 @@ export const SETTING_GROUPS: { title: string; note?: string; fields: SettingFiel
         max: 30,
         lockedAfterStart: true,
         hint: 'Wie viele Wochen die Grundsaison dauert.',
+      },
+      {
+        key: 'openWeeks',
+        label: 'Wochen gleichzeitig offen',
+        kind: 'number',
+        min: 1,
+        max: 4,
+        hint: 'Bei 2 läuft jede Woche vierzehn Tage, und es beginnt trotzdem jede Woche eine neue. Wirkt erst, wenn die Termine neu gebaut werden.',
       },
       {
         key: 'droppedWeeks',
@@ -361,6 +384,7 @@ export const SETTING_GROUPS: { title: string; note?: string; fields: SettingFiel
         choices: [
           { value: 2, label: 'Nur der Final' },
           { value: 4, label: 'Top 4 — Halbfinal und Final' },
+          { value: 6, label: 'Top 6 — 1 und 2 mit Freilos' },
           { value: 8, label: 'Top 8 — Viertel, Halb, Final' },
         ],
       },

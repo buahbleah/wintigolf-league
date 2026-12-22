@@ -7,9 +7,18 @@
  *
  * Was er dabei nicht darf, steht hier. Drei Dinge halten die Saison zusammen:
  *
- * Eine Woche endet nach ihrem Beginn. Zwei Wochen überlappen sich nicht — sonst
- * wäre nicht mehr entscheidbar, zu welcher Woche eine Runde gehört, und genau
- * daran hängen Tabelle, Streichresultate und Handicap.
+ * Eine Woche endet nach ihrem Beginn, und die Wochen stehen in der Reihenfolge
+ * ihrer Nummern: Woche 3 beginnt nach Woche 2 und endet vor Woche 4.
+ *
+ * Überlappen dürfen sie, wenn die Liga mehrere Wochen gleichzeitig offen hält
+ * (`openWeeks`). Hier stand früher, dass sie das nie dürfen, weil sonst nicht
+ * mehr entscheidbar wäre, zu welcher Woche eine Runde gehört. Das stimmt so
+ * nicht: Eine Runde trägt ihre Woche selbst, der Spieler wählt sie beim
+ * Anlegen der Karte. Entschieden wird es also nicht aus dem Zeitpunkt, und
+ * zwei offene Fenster heissen schlicht, dass zwei Kurse zur Wahl stehen.
+ *
+ * Bei `openWeeks: 1` bleibt es beim Alten — dort löst eine Woche die andere
+ * ab, und ein Fenster, das in das benachbarte ragt, ist ein Versehen.
  *
  * Und das Fenster lässt keine Karte draussen stehen, die schon abgegeben wurde.
  * Eine Runde wird in ihrer Woche gespielt; ein Termin, der das nachträglich
@@ -37,6 +46,8 @@ export interface WindowCheck {
   next?: Neighbour | null
   /** Wann Karten dieser Woche abgegeben wurden. */
   cardTimes?: (Date | null | undefined)[]
+  /** Wie viele Wochen die Liga gleichzeitig offen hält. 1 heisst: keine Überlappung. */
+  openWeeks?: number
 }
 
 const HOUR = 3_600_000
@@ -65,18 +76,34 @@ export function checkWeekWindow(check: WindowCheck): void {
     throw new WeekWindowError(`Woche ${number} würde über ${MAX_DAYS} Tage dauern.`)
   }
 
+  const überlappend = (check.openWeeks ?? 1) > 1
+
   const previous = check.previous
-  if (previous && startsAt.getTime() < previous.endsAt.getTime()) {
-    throw new WeekWindowError(
-      `Woche ${number} würde beginnen, bevor Woche ${previous.number} eingereicht ist.`,
-    )
+  if (previous) {
+    if (startsAt.getTime() <= previous.startsAt.getTime()) {
+      throw new WeekWindowError(
+        `Woche ${number} würde beginnen, bevor Woche ${previous.number} begonnen hat.`,
+      )
+    }
+    if (!überlappend && startsAt.getTime() < previous.endsAt.getTime()) {
+      throw new WeekWindowError(
+        `Woche ${number} würde beginnen, bevor Woche ${previous.number} eingereicht ist.`,
+      )
+    }
   }
 
   const next = check.next
-  if (next && endsAt.getTime() > next.startsAt.getTime()) {
-    throw new WeekWindowError(
-      `Woche ${number} würde noch laufen, wenn Woche ${next.number} schon begonnen hat.`,
-    )
+  if (next) {
+    if (endsAt.getTime() >= next.endsAt.getTime()) {
+      throw new WeekWindowError(
+        `Woche ${number} würde nach Woche ${next.number} enden.`,
+      )
+    }
+    if (!überlappend && endsAt.getTime() > next.startsAt.getTime()) {
+      throw new WeekWindowError(
+        `Woche ${number} würde noch laufen, wenn Woche ${next.number} schon begonnen hat.`,
+      )
+    }
   }
 
   for (const time of check.cardTimes ?? []) {

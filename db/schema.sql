@@ -370,3 +370,28 @@ CREATE TABLE IF NOT EXISTS setup_shots (
   uploaded_by uuid REFERENCES users(id) ON DELETE SET NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- ------------------------------------------- Playoff über drei mal neun
+-- Ein Playoff-Match läuft nicht über achtzehn Löcher, sondern über drei
+-- Neuner: Front und Back eines Kurses, und steht es danach 1:1, eine dritte
+-- Neun auf einem zweiten Platz. Der zweite Kurs hängt wie der erste am Match,
+-- weil in derselben Runde zwei Paarungen verschiedene Plätze haben können.
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS decider_course_id uuid
+  REFERENCES courses(id) ON DELETE SET NULL;
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS decider_nine text;
+ALTER TABLE matches DROP CONSTRAINT IF EXISTS matches_decider_nine_check;
+ALTER TABLE matches ADD CONSTRAINT matches_decider_nine_check
+  CHECK (decider_nine IS NULL OR decider_nine IN ('front','back'));
+
+-- Damit braucht ein Spieler in einer Playoff-Woche zwei Karten: die achtzehn
+-- Löcher des ersten Platzes und, falls nötig, die neun des zweiten. Bisher war
+-- genau eine Karte pro Woche erlaubt — der Riegel bleibt, zählt aber das
+-- Segment mit. In der Grundsaison steht dort immer 'main', dort ändert sich
+-- nichts.
+ALTER TABLE rounds ADD COLUMN IF NOT EXISTS segment text NOT NULL DEFAULT 'main';
+ALTER TABLE rounds DROP CONSTRAINT IF EXISTS rounds_segment_check;
+ALTER TABLE rounds ADD CONSTRAINT rounds_segment_check
+  CHECK (segment IN ('main','decider'));
+DROP INDEX IF EXISTS rounds_week_user_key;
+CREATE UNIQUE INDEX IF NOT EXISTS rounds_week_user_segment_key
+  ON rounds (week_id, user_id, segment);

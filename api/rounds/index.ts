@@ -50,7 +50,8 @@ async function start(req: VercelRequest, res: VercelResponse) {
   await requireMember(season.id, user.id)
   const settings = settingsOf(season)
 
-  const weekId = requireString(body(req).weekId, 'Die Woche', 40)
+  const input = body(req)
+  const weekId = requireString(input.weekId, 'Die Woche', 40)
   const weeks = (await sql`
     SELECT id, number, kind, course_id, starts_at, ends_at, status FROM weeks
     WHERE id = ${weekId} AND season_id = ${season.id}
@@ -62,17 +63,38 @@ async function start(req: VercelRequest, res: VercelResponse) {
    * In einer Playoff-Woche gilt der Kurs des eigenen Matches, nicht der der
    * Woche: zwei Paarungen können auf verschiedenen Plätzen spielen.
    */
+  /* Ein Playoff-Match sind drei Neuner. Front und Back stehen auf einer
+     Achtzehner-Karte des ersten Platzes ('main'); die Entscheidungsneun, falls
+     es sie braucht, auf einer eigenen Neun-Karte des zweiten ('decider'). */
+  const segment = input.segment === 'decider' ? 'decider' : 'main'
+  let deciderNine: 'front' | 'back' = 'front'
+
   if (week.kind === 'playoff') {
     const matches = (await sql`
-      SELECT course_id FROM matches
+      SELECT course_id, decider_course_id, decider_nine, winner_id FROM matches
       WHERE week_id = ${weekId} AND (home_id = ${user.id} OR away_id = ${user.id})
       LIMIT 1
     `) as any[]
     if (!matches[0]) throw new HttpError(403, 'In dieser Playoff-Runde spielst du nicht mit.')
-    if (!matches[0].course_id) {
-      throw new HttpError(400, 'Für dein Match steht der Kurs noch nicht fest.')
+    if (matches[0].winner_id) throw new HttpError(409, 'Dieses Match ist entschieden.')
+
+    if (segment === 'decider') {
+      if (!matches[0].decider_course_id) {
+        throw new HttpError(
+          400,
+          'Für die Entscheidungsneun steht der zweite Platz noch nicht fest.',
+        )
+      }
+      week.course_id = matches[0].decider_course_id
+      deciderNine = matches[0].decider_nine === 'back' ? 'back' : 'front'
+    } else {
+      if (!matches[0].course_id) {
+        throw new HttpError(400, 'Für dein Match steht der Kurs noch nicht fest.')
+      }
+      week.course_id = matches[0].course_id
     }
-    week.course_id = matches[0].course_id
+  } else if (segment === 'decider') {
+    throw new HttpError(400, 'Eine Entscheidungsneun gibt es nur im Playoff.')
   }
 
   if (!week.course_id) throw new HttpError(400, 'Für diese Woche steht der Kurs noch nicht fest.')
@@ -88,9 +110,10 @@ async function start(req: VercelRequest, res: VercelResponse) {
     }
   }
 
-  // Ein Versuch pro Woche: gibt es die Karte schon, kommt sie zurück.
+  // Ein Versuch pro Woche und Segment: gibt es die Karte schon, kommt sie zurück.
   const existing = (await sql`
-    SELECT id FROM rounds WHERE week_id = ${weekId} AND user_id = ${user.id}
+    SELECT id FROM rounds
+    WHERE week_id = ${weekId} AND user_id = ${user.id} AND segment = ${segment}
   `) as any[]
   if (existing[0]) {
     json(res, 200, { round: roundPayload(await loadRound(existing[0].id)) })
@@ -137,23 +160,28 @@ async function start(req: VercelRequest, res: VercelResponse) {
   const created = (await sql`
     WITH neu AS (
       INSERT INTO rounds (season_id, week_id, user_id, course_id, handicap_index, playing_handicap,
-                          status, played_at)
+                          status, played_at, segment)
       VALUES (${season.id}, ${weekId}, ${user.id}, ${week.course_id}, ${Number(index)}, ${playing},
-              'draft', now())
-      ON CONFLICT (week_id, user_id) DO NOTHING
+              'draft', now(), ${segment})
+      ON CONFLICT (week_id, user_id, segment) DO NOTHING
       RETURNING id
     )
     SELECT id FROM neu
     UNION ALL
-    SELECT id FROM rounds WHERE week_id = ${weekId} AND user_id = ${user.id}
+    SELECT id FROM rounds
+    WHERE week_id = ${weekId} AND user_id = ${user.id} AND segment = ${segment}
     LIMIT 1
   `) as any[]
   const roundId = created[0].id as string
 
-  // Die achtzehn leeren Zeilen gleich mit anlegen, damit die Karte eine Form hat.
+  /* Die leeren Zeilen gleich mit anlegen, damit die Karte eine Form hat. Die
+     Entscheidungsneun bekommt nur ihre neun — mit den Nummern, die sie auf dem
+     Platz wirklich hat, sonst fände die Auswertung die Löcher nicht wieder. */
+  const vonLoch = segment === 'decider' && deciderNine === 'back' ? 10 : 1
+  const bisLoch = segment === 'decider' ? vonLoch + 8 : card.holes.length
   await sql`
     INSERT INTO round_holes (round_id, number, strokes)
-    SELECT ${roundId}, n, NULL FROM generate_series(1, ${card.holes.length}) AS n
+    SELECT ${roundId}, n, NULL FROM generate_series(${vonLoch}, ${bisLoch}) AS n
     ON CONFLICT (round_id, number) DO NOTHING
   `
 

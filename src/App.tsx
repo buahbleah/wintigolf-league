@@ -113,10 +113,13 @@ export default function App() {
   function renderScreen() {
     if (screen === 'profil') return <Profile />
 
+    /* #/kurs/match/<id> ist der Platz für Front und Back,
+       #/kurs/match/<id>/neun der zweite Platz für die Entscheidungsneun. */
     if (screen === 'kurs' && segments[1] === 'match' && segments[2]) {
       return (
         <CourseEntry
           matchId={segments[2]}
+          matchSlot={segments[3] === 'neun' ? 'decider' : 'main'}
           data={league.data ?? { season: null, weeks: [], players: [], setupShot: null }}
           onSaved={league.reload}
         />
@@ -148,9 +151,17 @@ export default function App() {
       if (league.loading && !league.data) return <Loading />
       return <Week data={league.data ?? empty} />
     }
+    /* #/runde/<woche>/neun ist die Entscheidungsneun eines Playoff-Matches:
+       eine zweite Karte in derselben Woche, auf dem zweiten Platz. */
     if (screen === 'runde' && segments[1]) {
       if (league.loading && !league.data) return <Loading />
-      return <ScoreEntry weekId={segments[1]} data={league.data ?? empty} />
+      return (
+        <ScoreEntry
+          weekId={segments[1]}
+          segment={segments[2] === 'neun' ? 'decider' : 'main'}
+          data={league.data ?? empty}
+        />
+      )
     }
     if (screen === 'karte' && segments[1]) {
       return <Card roundId={segments[1]} />

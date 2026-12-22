@@ -100,3 +100,48 @@ describe('Anzeige', () => {
     expect(timeLeft(new Date('2026-12-09T18:00:00Z'), now)).toBe('abgelaufen')
   })
 })
+
+describe('Zwei Wochen gleichzeitig offen', () => {
+  it('macht die Fenster vierzehn Tage lang und beginnt trotzdem jede Woche eine neue', () => {
+    const weeks = buildWeeks({ startDate: '2027-01-04', weeks: 4, openWeeks: 2 })
+
+    expect(weeks.map((w) => [w.startDate, w.endDate])).toEqual([
+      ['2027-01-04', '2027-01-17'],
+      ['2027-01-11', '2027-01-24'],
+      ['2027-01-18', '2027-01-31'],
+      ['2027-01-25', '2027-02-07'],
+    ])
+  })
+
+  it('lässt die Fenster bei einer offenen Woche wie bisher', () => {
+    const alt = buildWeeks({ startDate: '2027-01-04', weeks: 3 })
+    const neu = buildWeeks({ startDate: '2027-01-04', weeks: 3, openWeeks: 1 })
+    expect(neu).toEqual(alt)
+    expect(alt.map((w) => w.endDate)).toEqual(['2027-01-10', '2027-01-17', '2027-01-24'])
+  })
+
+  it('hält den Takt getrennt von der Fensterlänge', () => {
+    // Playoff-Runden: vierzehn Tage lang, aber nacheinander.
+    const weeks = buildWeeks({
+      startDate: '2027-03-15',
+      weeks: 3,
+      openWeeks: 2,
+      strideWeeks: 2,
+    })
+    expect(weeks.map((w) => [w.startDate, w.endDate])).toEqual([
+      ['2027-03-15', '2027-03-28'],
+      ['2027-03-29', '2027-04-11'],
+      ['2027-04-12', '2027-04-25'],
+    ])
+  })
+
+  it('schiebt eine Pause auch bei langem Takt dazwischen', () => {
+    const weeks = buildWeeks({
+      startDate: '2027-01-04',
+      weeks: 3,
+      openWeeks: 2,
+      pauseAfter: [1],
+    })
+    expect(weeks.map((w) => w.startDate)).toEqual(['2027-01-04', '2027-01-18', '2027-01-25'])
+  })
+})

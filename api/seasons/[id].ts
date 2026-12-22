@@ -84,8 +84,13 @@ export default handler(['PATCH', 'DELETE'], async (req: VercelRequest, res: Verc
     // Mehr oder weniger Wochen heisst: die Fenster neu legen. Nur solange nichts
     // gespielt ist, darum ist das nach dem Start gesperrt.
     const next = withDefaults(merged)
-    if (!started && (incoming.weeks !== undefined || incoming.deadlineHour !== undefined)) {
-      await relayWeeks(season.id, next.weeks, next.deadlineHour)
+    if (
+      !started &&
+      (incoming.weeks !== undefined ||
+        incoming.deadlineHour !== undefined ||
+        incoming.openWeeks !== undefined)
+    ) {
+      await relayWeeks(season.id, next.weeks, next.deadlineHour, next.openWeeks)
     }
   }
 
@@ -191,14 +196,19 @@ function minutesOfDay(at: Date): number {
 }
 
 /** Wochenfenster neu auslegen, ausgehend vom bisherigen Start. */
-async function relayWeeks(seasonId: string, weeks: number, deadlineHour: number) {
+async function relayWeeks(
+  seasonId: string,
+  weeks: number,
+  deadlineHour: number,
+  openWeeks = 1,
+) {
   const first = (await sql`
     SELECT starts_at FROM weeks WHERE season_id = ${seasonId} ORDER BY number LIMIT 1
   `) as any[]
   if (!first[0]) return
   const startDate = zurichIsoDate(new Date(first[0].starts_at))
 
-  const windows = buildWeeks({ startDate, weeks, deadlineHour })
+  const windows = buildWeeks({ startDate, weeks, deadlineHour, openWeeks })
   for (const week of windows) {
     await sql`
       INSERT INTO weeks (season_id, number, starts_at, ends_at, status)

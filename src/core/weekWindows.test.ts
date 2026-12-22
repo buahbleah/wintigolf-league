@@ -134,3 +134,88 @@ describe('Termine verschieben', () => {
     expect(zurichTime(fromZurichDateTime('2026-07-01', '19:30'))).toBe('19:30')
   })
 })
+
+describe('Wenn zwei Wochen gleichzeitig offen sind', () => {
+  const at = (iso: string) => new Date(iso)
+
+  it('lässt eine Woche in die nächste ragen', () => {
+    expect(() =>
+      checkWeekWindow({
+        number: 2,
+        startsAt: at('2027-01-11T00:00:00Z'),
+        endsAt: at('2027-01-24T22:59:00Z'),
+        previous: {
+          number: 1,
+          startsAt: at('2027-01-04T00:00:00Z'),
+          endsAt: at('2027-01-17T22:59:00Z'),
+        },
+        next: {
+          number: 3,
+          startsAt: at('2027-01-18T00:00:00Z'),
+          endsAt: at('2027-01-31T22:59:00Z'),
+        },
+        openWeeks: 2,
+      }),
+    ).not.toThrow()
+  })
+
+  it('weist dieselbe Überlappung bei einer offenen Woche ab', () => {
+    expect(() =>
+      checkWeekWindow({
+        number: 2,
+        startsAt: at('2027-01-11T00:00:00Z'),
+        endsAt: at('2027-01-24T22:59:00Z'),
+        previous: {
+          number: 1,
+          startsAt: at('2027-01-04T00:00:00Z'),
+          endsAt: at('2027-01-17T22:59:00Z'),
+        },
+        openWeeks: 1,
+      }),
+    ).toThrow(WeekWindowError)
+  })
+
+  it('besteht auch überlappend auf der Reihenfolge', () => {
+    // Woche 2 würde vor Woche 1 beginnen.
+    expect(() =>
+      checkWeekWindow({
+        number: 2,
+        startsAt: at('2027-01-02T00:00:00Z'),
+        endsAt: at('2027-01-24T22:59:00Z'),
+        previous: {
+          number: 1,
+          startsAt: at('2027-01-04T00:00:00Z'),
+          endsAt: at('2027-01-17T22:59:00Z'),
+        },
+        openWeeks: 2,
+      }),
+    ).toThrow(/bevor Woche 1 begonnen hat/)
+
+    // Und Woche 2 dürfte nicht nach Woche 3 enden.
+    expect(() =>
+      checkWeekWindow({
+        number: 2,
+        startsAt: at('2027-01-11T00:00:00Z'),
+        endsAt: at('2027-02-10T22:59:00Z'),
+        next: {
+          number: 3,
+          startsAt: at('2027-01-18T00:00:00Z'),
+          endsAt: at('2027-01-31T22:59:00Z'),
+        },
+        openWeeks: 2,
+      }),
+    ).toThrow(/nach Woche 3 enden/)
+  })
+
+  it('schliesst auch überlappend keine abgegebene Karte aus', () => {
+    expect(() =>
+      checkWeekWindow({
+        number: 2,
+        startsAt: at('2027-01-11T00:00:00Z'),
+        endsAt: at('2027-01-24T22:59:00Z'),
+        cardTimes: [at('2027-01-28T19:00:00Z')],
+        openWeeks: 2,
+      }),
+    ).toThrow(WeekWindowError)
+  })
+})

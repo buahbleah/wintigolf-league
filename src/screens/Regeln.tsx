@@ -64,6 +64,14 @@ export function Regeln({ data }: { data: LeagueData }) {
           label="Zweite Wertung"
           value={`Platzpunkte: ${DEFAULT_PLACEMENT.base} fürs Antreten, ${DEFAULT_PLACEMENT.spread} nach Anteil des geschlagenen Feldes — Tagessieger ${DEFAULT_PLACEMENT.base + DEFAULT_PLACEMENT.spread}, Tagesletzter ${DEFAULT_PLACEMENT.base}, unabhängig von der Teilnehmerzahl. Läuft neben der Tabelle her und entscheidet nichts.`}
         />
+        <Rule
+          label="Fenster"
+          value={
+            settings.openWeeks > 1
+              ? `${settings.openWeeks} Wochen gleichzeitig offen — jede Woche läuft ${settings.openWeeks * 7} Tage, und es beginnt trotzdem jede Woche eine neue. Wer eine verpasst, holt sie in der nächsten nach und spielt dann zwei Plätze.`
+              : 'eine Woche nach der anderen'
+          }
+        />
         <Rule label="Abgabeschluss" value={`Sonntag ${settings.deadlineHour}:59`} />
         <Rule label="Verpasste Woche" value="null Punkte" />
         <Rule label="Versuche" value="einer — es zählt die erste abgeschlossene Runde" />
@@ -203,17 +211,36 @@ export function Regeln({ data }: { data: LeagueData }) {
         <Rule
           label="Runden"
           value={
-            settings.playoffSize >= 8
+            settings.playoffSize >= 6
               ? `${ROUND_LABELS.quarter}, ${ROUND_LABELS.semi}, ${ROUND_LABELS.final}`
               : settings.playoffSize >= 4
                 ? `${ROUND_LABELS.semi}, ${ROUND_LABELS.final}`
                 : ROUND_LABELS.final
           }
         />
-        <Rule label="Modus" value="Matchplay über achtzehn Löcher, eine Woche pro Runde" />
-        <Rule label="Vorgabe" value="voller Handicap-Unterschied nach Stroke-Index" />
-        <Rule label="Kurswahl" value="trägt der Admin ein" />
-        <Rule label="Gleichstand nach 18" value="Stechen ab Loch 1" />
+        {settings.playoffSize === 6 && (
+          <>
+            <Rule
+              label="Freilos"
+              value="Platz 1 und 2 steigen direkt im Halbfinal ein. Platz 3 bis 6 spielen die erste Runde: 3 gegen 6, 4 gegen 5."
+            />
+            <Rule
+              label="Halbfinal-Paarung"
+              value="Von den zwei Aufsteigern trifft der mit dem höheren Handicap auf die Nummer 1, der andere auf die Nummer 2."
+            />
+          </>
+        )}
+        <Rule
+          label="Modus"
+          value="Matchplay, best of three über drei Neuner: Front und Back eines Platzes, und wenn es dann 1:1 steht, eine dritte Neun auf einem zweiten Platz. Zwei gewonnene Neuner reichen — die dritte wird dann gar nicht gespielt."
+        />
+        <Rule
+          label="Vorgabe"
+          value="pro Neun der halbe Handicap-Unterschied, nach dem Stroke-Index dieser neun Löcher"
+        />
+        <Rule label="Geteilte Neun" value="zählt für niemanden" />
+        <Rule label="Kurswahl" value="beide Plätze trägt der Admin ein" />
+        <Rule label="Gleichstand nach allen drei" value="Stechen ab Loch 1" />
         <Rule
           label="Spiel um Platz 3"
           value={settings.thirdPlace ? 'wird gespielt' : 'gibt es nicht'}

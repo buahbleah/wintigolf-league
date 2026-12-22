@@ -2,7 +2,7 @@
 
 Indoor-Golfliga am Simulator (Garmin R50 mit GSPro). Zehn Wochen, jede Woche ein
 anderer Kurs, Netto-Stableford gegen ein Handicap, das sich nach jeder Runde
-bewegt. Danach Playoffs im Matchplay.
+bewegt. Danach Playoffs im Matchplay — best of three über drei Neuner.
 
 Die Spielregeln stehen in **[SPEC.md](SPEC.md)** — das ist die Abmachung, aus
 der auch die Regelseite der App gespeist wird.
@@ -184,7 +184,7 @@ Alle sieben Etappen stehen:
 3. Score Loch für Loch, Beleg-Foto, Zähler, Bestätigen und Ablehnen
 4. Tabelle mit Streichresultaten, Handicap-Motor, Power Rankings, Spielerseite
 5. Terminplaner, Clubhaus, Mitteilungen, Abzeichen, Deadline-Erinnerung
-6. Playoffs im Matchplay, Siegerseite, Handicap-Übernahme in die nächste Saison
+6. Playoffs im Matchplay (drei Neuner, best of three), Siegerseite, Handicap-Übernahme in die nächste Saison
 7. Regelseite, Verlaufsgrafik, Loch-für-Loch-Vergleich, App-Icons, Deployment
 
 Die App läuft: **https://wintigolf-league.vercel.app** — jeder Push auf `main`

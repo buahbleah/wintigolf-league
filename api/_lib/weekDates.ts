@@ -84,6 +84,14 @@ export async function applyWindows(
   next.sort((a, b) => a.number - b.number)
 
   const cards = await cardTimes(seasonId)
+  /* Wie viele Wochen die Liga gleichzeitig offen hält, holt sich die Prüfung
+     selbst: sonst müsste jede Aufrufstelle die Einstellung mitschleppen, und
+     eine, die es vergisst, würde überlappende Fenster abweisen, die richtig
+     sind. */
+  const season = (await sql`
+    SELECT settings FROM seasons WHERE id = ${seasonId}
+  `) as any[]
+  const openWeeks = Number(season[0]?.settings?.openWeeks) || 1
 
   try {
     for (const [index, week] of next.entries()) {
@@ -94,6 +102,7 @@ export async function applyWindows(
         previous: next[index - 1] ?? null,
         next: next[index + 1] ?? null,
         cardTimes: cards.get(week.id),
+        openWeeks,
       })
     }
   } catch (err) {

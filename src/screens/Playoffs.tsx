@@ -26,11 +26,40 @@ interface Match {
   away: MatchSideView | null
   courseId: string | null
   courseName: string | null
+  /** Der zweite Platz, auf dem die Entscheidungsneun läuft. */
+  deciderCourseId: string | null
+  deciderCourseName: string | null
+  deciderNine: 'front' | 'back' | null
   winnerId: string | null
   result: string | null
   decidedBy: string | null
-  live: { label: string; standing: number; played: number; allSquare: boolean } | null
-  cards: { userId: string; roundId: string; status: string; points: number }[]
+  live: {
+    label: string
+    homeNines: number
+    awayNines: number
+    finishedNines: number
+    winner: 'home' | 'away' | null
+    needsDecider: boolean
+    allSquare: boolean
+    segments: {
+      key: string
+      nine: string
+      courseId: string | null
+      courseName: string | null
+      label: string | null
+      standing: number
+      played: number
+      winner: 'home' | 'away' | null
+      allSquare: boolean
+    }[]
+  } | null
+  cards: {
+    userId: string
+    roundId: string
+    status: string
+    segment: string
+    points: number | null
+  }[]
 }
 
 interface PlayoffData {
@@ -241,9 +270,32 @@ function MatchCard({
         <Side side={match.away} winner={match.winnerId === match.away?.id} />
       </div>
 
+      {/* Drei Neuner: Front und Back des ersten Platzes, dann die dritte auf
+          dem zweiten. Sie steht hier auch, bevor sie gespielt ist — sonst
+          sähe niemand, worauf es noch hinauslaufen kann. */}
+      {match.live && (
+        <div className="nines">
+          {match.live.segments.map((segment) => (
+            <span
+              key={segment.key}
+              className={segment.winner ? 'nine nine--done' : 'nine'}
+              title={segment.courseName ?? 'Platz noch offen'}
+            >
+              <strong>{segment.nine}</strong>
+              <span className="muted small">
+                {segment.played === 0 ? 'offen' : (segment.label ?? '—')}
+              </span>
+            </span>
+          ))}
+        </div>
+      )}
+
       <div className="match-foot">
         {match.courseName ? (
-          <span className="muted small">{match.courseName}</span>
+          <span className="muted small">
+            {match.courseName}
+            {match.deciderCourseName ? ` · ${match.deciderCourseName}` : ''}
+          </span>
         ) : match.home && match.away ? (
           <span className="chip chip--amber">Kurs offen</span>
         ) : (
@@ -257,9 +309,34 @@ function MatchCard({
           </button>
         )}
 
+        {/* Der zweite Platz wird erst gebraucht, wenn es nach zwei Neunern
+            nicht 2:0 steht — vorher wäre er nur eine Entscheidung auf Vorrat. */}
+        {open &&
+          isAdmin &&
+          match.courseId &&
+          !match.deciderCourseId &&
+          match.live?.needsDecider &&
+          match.live.finishedNines >= 2 && (
+            <button
+              className="btn btn--quiet"
+              onClick={() => navigate(`/kurs/match/${match.id}/neun`)}
+            >
+              Zweiten Platz eintragen
+            </button>
+          )}
+
         {open && involved && match.courseId && (
           <button className="btn btn--quiet" onClick={() => navigate(`/runde/${match.weekId}`)}>
             Karte eintragen
+          </button>
+        )}
+
+        {open && involved && match.deciderCourseId && match.live?.needsDecider && (
+          <button
+            className="btn btn--quiet"
+            onClick={() => navigate(`/runde/${match.weekId}/neun`)}
+          >
+            Entscheidungsneun eintragen
           </button>
         )}
 
@@ -269,14 +346,16 @@ function MatchCard({
             className="btn btn--quiet"
             onClick={() => navigate(`/karte/${card.roundId}`)}
           >
-            Karte ansehen
+            {card.segment === 'decider' ? 'Neun ansehen' : 'Karte ansehen'}
           </button>
         ))}
       </div>
 
       {open && match.live?.allSquare && (involved || isAdmin) && (
         <div className="notice notice--warn stack">
-          <span>Geteilt nach achtzehn Löchern — es geht ins Stechen ab Loch 1.</span>
+          <span>
+            Alle drei Neuner geteilt — es geht ins Stechen ab Loch 1.
+          </span>
           <div className="row">
             <button
               className="btn btn--ghost"
