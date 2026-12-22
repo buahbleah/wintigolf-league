@@ -12,7 +12,7 @@ export interface StandingsData {
     droppedWeeks: number
     countingWeeks: number
     closedWeeks: number[]
-    engine: 'whs' | 'congu'
+    engine: 'whs' | 'congu' | 'average'
   } | null
   table: StandingRow[]
   power: PowerRow[]

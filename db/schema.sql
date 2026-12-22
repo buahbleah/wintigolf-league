@@ -183,7 +183,7 @@ CREATE TABLE IF NOT EXISTS handicap_events (
   before_value numeric(4,1),
   after_value numeric(4,1) NOT NULL,
   differential numeric(4,1),
-  engine text,                              -- 'whs' | 'congu' | 'manual'
+  engine text,                              -- 'average' | 'whs' | 'congu' | 'manual'
   reason text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );

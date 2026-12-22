@@ -3,6 +3,8 @@ import {
   conguDelta,
   finalIndex,
   indexForWeek,
+  averageWindow,
+  indexFromAverage,
   indexFromDifferentials,
   indexToPlay,
   replaySeason,
@@ -357,5 +359,150 @@ describe('Ein Eingriff des Admins', () => {
     expect(replaySeason(10, zehn, whs, null).map((s) => s.after)).toEqual(
       replaySeason(10, zehn, whs).map((s) => s.after),
     )
+  })
+})
+
+describe('Schnitt-Verfahren', () => {
+  const schnitt: LeagueSettings = { ...DEFAULT_SETTINGS, engine: 'average' }
+
+  it('füllt das Fenster am Anfang mit Startrunden auf', () => {
+    expect(averageWindow([6], 12, 5, 3)).toEqual([6, 12, 12])
+    expect(averageWindow([6, 18], 12, 5, 3)).toEqual([6, 18, 12])
+    expect(averageWindow([6, 18, 9], 12, 5, 3)).toEqual([6, 18, 9])
+  })
+
+  it('nimmt den Schnitt über das Fenster', () => {
+    // (6 + 12 + 12) / 3
+    expect(indexFromAverage([6], 12, 5, 3)).toBe(10)
+    // (6 + 18 + 12) / 3
+    expect(indexFromAverage([6, 18], 12, 5, 3)).toBe(12)
+    // (6 + 18 + 9) / 3
+    expect(indexFromAverage([6, 18, 9], 12, 5, 3)).toBe(11)
+  })
+
+  it('gibt ohne Runde gar nichts', () => {
+    expect(indexFromAverage([], 12, 5, 3)).toBeNull()
+  })
+
+  it('lässt alte Runden aus dem Fenster fallen', () => {
+    // Die 20 ist die sechstletzte und zählt bei Fenster 5 nicht mehr mit.
+    expect(indexFromAverage([20, 10, 10, 10, 10, 10], 12, 5, 3)).toBe(10)
+  })
+
+  it('hält das Handicap, wenn einer immer gleich spielt', () => {
+    const steps = replaySeason(
+      12,
+      rounds([1, 2, 3, 4, 5].map((w) => ({ week: w, points: 36, diff: 12 }))),
+      schnitt,
+    )
+    expect(steps.map((s) => s.after)).toEqual([12, 12, 12, 12, 12])
+  })
+
+  it('wandert dorthin, wo einer wirklich spielt, sobald die Startrunden weg sind', () => {
+    // (6+12+12)/3 = 10 · (6+6+12)/3 = 8 · (6+6+6)/3 = 6
+    const steps = replaySeason(
+      12,
+      rounds([1, 2, 3].map((w) => ({ week: w, points: 40, diff: 6 }))),
+      schnitt,
+    )
+    expect(steps.map((s) => s.after)).toEqual([10, 8, 6])
+  })
+
+  it('lässt eine Traumrunde mit der Zeit an Gewicht verlieren', () => {
+    const steps = replaySeason(
+      12,
+      rounds([
+        { week: 1, points: 50, diff: 2 },
+        { week: 2, points: 36, diff: 12 },
+        { week: 3, points: 36, diff: 12 },
+        { week: 4, points: 36, diff: 12 },
+        { week: 5, points: 36, diff: 12 },
+        { week: 6, points: 36, diff: 12 },
+      ]),
+      schnitt,
+    )
+    // (2+12+12)/3 = 8.7 · gleich · gleich · (2+12+12+12)/4 = 9.5 · /5 = 10 · die 2 faellt raus
+    expect(steps.map((s) => s.after)).toEqual([8.7, 8.7, 8.7, 9.5, 10, 12])
+  })
+
+  it('kennt keinen Soft Cap — wer nachlässt, steigt auch wieder', () => {
+    const steps = replaySeason(
+      10,
+      rounds([
+        { week: 1, points: 50, diff: 2 },
+        { week: 2, points: 50, diff: 2 },
+        { week: 3, points: 50, diff: 2 },
+        { week: 4, points: 20, diff: 20 },
+        { week: 5, points: 20, diff: 20 },
+        { week: 6, points: 20, diff: 20 },
+        { week: 7, points: 20, diff: 20 },
+        { week: 8, points: 20, diff: 20 },
+      ]),
+      schnitt,
+    )
+    expect(steps.map((s) => s.after)).toEqual([7.3, 4.7, 2, 4, 6, 8, 10, 12])
+    // Beim WHS wuerde der Soft Cap bei 2.0 + 3.0 zumachen; hier nicht.
+    expect(steps[steps.length - 1].after).toBeGreaterThan(2 + schnitt.softCap)
+    expect(steps.some((s) => s.reason.includes('Soft Cap'))).toBe(false)
+  })
+
+  it('zieht für eine aussergewöhnliche Runde nichts zusätzlich ab', () => {
+    // (5+20+20)/3 = 15, aber in der Eichphase hoechstens 4.0 nach unten.
+    const steps = replaySeason(20, rounds([{ week: 1, points: 48, diff: 5 }]), schnitt)
+    expect(steps[0].after).toBe(16)
+    expect(steps[0].reason).not.toContain('besser als das Handicap')
+  })
+
+  it('deckelt nach oben auf 2.0, auch in der Eichphase', () => {
+    // (30+12+12)/3 = 18, erlaubt sind +2.0
+    const steps = replaySeason(12, rounds([{ week: 1, points: 12, diff: 30 }]), schnitt)
+    expect(steps[0].after).toBe(14)
+    expect(steps[0].reason).toContain('auf +2.0 gedeckelt')
+  })
+
+  it('schreibt in die Begründung, woraus der Schnitt kommt', () => {
+    const steps = replaySeason(
+      12,
+      rounds([
+        { week: 1, points: 36, diff: 12 },
+        { week: 2, points: 36, diff: 12 },
+        { week: 3, points: 36, diff: 12 },
+      ]),
+      schnitt,
+    )
+    expect(steps[0].reason).toContain('Schnitt aus 3 Runden (1 gespielt, 2 Startrunden)')
+    expect(steps[2].reason).toContain('Schnitt aus 3 Runden')
+    expect(steps[2].reason).not.toContain('Startrunden')
+  })
+
+  it('setzt mit einer Korrektur des Admins auch die Startrunden neu an', () => {
+    const steps = replaySeason(
+      20,
+      rounds([
+        { week: 1, points: 44, diff: 4 },
+        { week: 2, points: 36, diff: 10 },
+      ]),
+      schnitt,
+      { value: 10, afterRounds: 1 },
+    )
+    // (4+20+20)/3 = 14.7, gedeckelt auf -4.0 in der Eichphase
+    expect(steps[0].after).toBe(16)
+    // Ab hier liegen die Startrunden auf den gesetzten 10, nicht mehr auf 20.
+    expect(steps[1].after).toBe(10)
+  })
+
+  it('folgt der Form schneller, je kleiner das Fenster', () => {
+    const verlauf = rounds(
+      [12.5, 12, 11, 10.5, 9.5, 8.5, 7.5, 6.5, 5.5, 5].map((d, i) => ({
+        week: i + 1,
+        points: 36,
+        diff: d,
+      })),
+    )
+    const mitDrei = finalIndex(12, replaySeason(12, verlauf, { ...schnitt, handicapWindow: 3 }))
+    const mitFuenf = finalIndex(12, replaySeason(12, verlauf, schnitt))
+    const mitZehn = finalIndex(12, replaySeason(12, verlauf, { ...schnitt, handicapWindow: 10 }))
+    expect(mitDrei).toBeLessThan(mitFuenf)
+    expect(mitFuenf).toBeLessThan(mitZehn)
   })
 })

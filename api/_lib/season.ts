@@ -110,8 +110,14 @@ export function cleanSettings(input: unknown): Partial<LeagueSettings> {
   if (merged.bufferLow > merged.bufferHigh) {
     throw new HttpError(400, 'Die Pufferzone läuft verkehrt herum.')
   }
-  if (merged.engine !== 'whs' && merged.engine !== 'congu') {
+  if (merged.engine !== 'average' && merged.engine !== 'whs' && merged.engine !== 'congu') {
     throw new HttpError(400, 'Dieses Handicap-Verfahren gibt es nicht.')
+  }
+  if (merged.handicapWindow < 1) {
+    throw new HttpError(400, 'Mindestens eine Runde muss in den Schnitt gehen.')
+  }
+  if (merged.seedRounds < 0) {
+    throw new HttpError(400, 'Startrunden können nicht negativ sein.')
   }
   return out as Partial<LeagueSettings>
 }

@@ -139,7 +139,7 @@ das gespielt wird).
   Streichresultat aus der Tabelle fällt. Eine **verpasste** Woche ändert
   nichts. Playoff-Runden zählen fürs Handicap mit.
 
-### Verfahren A — WHS Score Differentials (Standard)
+### Verfahren A — Schnitt der letzten Runden (Standard)
 
 Nach jeder Runde:
 
@@ -148,8 +148,46 @@ Differential = (113 / Slope) x (korrigiertes Brutto - Course Rating)
 ```
 
 Das korrigierte Brutto deckelt jedes Loch bei **Netto-Doppelbogey**, ein
-Totalschaden verzerrt also nichts. Das Indoor-Handicap ist der Schnitt der
-tiefsten Differentials nach der WHS-Tabelle für kurze Historien.
+Totalschaden verzerrt also nichts.
+
+Das Indoor-Handicap ist der **Schnitt der letzten 5 Differentials**. Am Anfang
+füllen **3 gedachte Startrunden auf dem Startwert** das Fenster auf; jede
+gespielte Karte verdrängt eine davon. Nach drei Runden zählen nur noch echte.
+Beide Zahlen stehen im Admin-Menü.
+
+Warum nicht die WHS-Tabelle (Verfahren B): Die nimmt bei kurzer Historie das
+*eine tiefste* Differential minus 2.0. Damit ist das Handicap "beste Runde
+minus zwei" — eine Traumrunde bestimmt zwanzig Runden lang, wo einer steht,
+und jede normale Runde danach ändert gar nichts. Eine zweite Runde zählt erst
+ab Runde sechs mit, drei erst ab Runde neun. Über vier oder zehn Wochen kommt
+man aus dieser Lage nie heraus. Beim Schnitt wiegt jede Runde gleich viel, ein
+Ausreisser wiegt einen Anteil statt alles, und mit dem Fenster verliert er mit
+der Zeit auch den.
+
+Schutzschrauben:
+
+- maximal **±2.0** Bewegung pro Runde, in der Eichphase bis **−4.0**
+- Grenzen: maximal 54.0, minimal −4.0
+- **kein Soft Cap** und **keine Exceptional Score Reduction**. Beide sind
+  Antworten auf die Schlagseite des WHS; beim Schnitt richteten sie Schaden an.
+  Der Soft Cap nagelte einen an seinen besten Monat, obwohl der Schnitt längst
+  woanders steht — das Verfahren soll in beide Richtungen gleich schnell sein.
+  Die Exceptional Score Reduction zählte eine gute Runde doppelt, einmal im
+  Schnitt und einmal als Abzug.
+
+Das Fenster ist die eine Schraube, die wirklich etwas ändert. Über zehn Wochen:
+
+| Fenster | Zappeln pro Woche | wer sich von 12 auf 5 verbessert, steht in W10 bei | Traumrunde wieder draussen ab |
+| --- | --- | --- | --- |
+| 3 | 0.5 | 5.7 | Woche 7 |
+| 4 | 0.4 | 6.1 | Woche 7 |
+| 5 | 0.2 | 6.6 | Woche 8 |
+| 6 | 0.3 | 7.1 | Woche 9 |
+
+### Verfahren B — WHS Score Differentials
+
+Das Indoor-Handicap ist der Schnitt der tiefsten Differentials nach der
+WHS-Tabelle für kurze Historien.
 
 Die offizielle Tabelle beginnt bei drei Runden; darunter gibt es nach WHS gar
 kein Handicap. Hier zählen die erste und die zweite Runde nach derselben Regel
@@ -185,12 +223,12 @@ Schutzschrauben:
   aktuelle Handicap gibt zusätzlich −1.0, ab 10.0 besser −2.0
 - Grenzen: maximal 54.0, minimal −4.0
 
-### Verfahren B — CONGU symmetrisch (Alternative)
+### Verfahren C — CONGU symmetrisch
 
 Pufferzone 35 bis 37 Punkte, keine Änderung. Über 37: −0.2 pro Punkt darüber.
 Unter 35: +0.2 pro Punkt darunter. Gedeckelt bei ±2.0 pro Runde.
 
-Beide Verfahren sind eingebaut und im Admin-Menü umschaltbar, inklusive aller
+Alle drei Verfahren sind eingebaut und im Admin-Menü umschaltbar, inklusive aller
 Zahlenwerte. Eine Umschaltung wirkt nur auf künftige Runden.
 
 ## 7. Tabelle und Rankings

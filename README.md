@@ -192,6 +192,18 @@ deployt neu. Einrichtung und Betrieb stehen in [DEPLOY.md](DEPLOY.md).
 
 ### Wie das Handicap gerechnet wird
 
+Das Indoor-Handicap ist der **Schnitt der letzten fünf Differentials**. Am
+Anfang füllen drei gedachte Startrunden auf dem Startwert das Fenster auf; jede
+gespielte Karte verdrängt eine davon. Pro Runde bewegt es sich höchstens ±2.0,
+in der Eichphase bis −4.0. Fenster und Startrunden stehen im Admin-Menü.
+
+Der Grund für den Schnitt statt der WHS-Tabelle: Die nimmt bei kurzer Historie
+das eine *tiefste* Differential minus 2.0, zählt eine zweite Runde erst ab
+Runde sechs mit und drei erst ab Runde neun. Über vier oder zehn Wochen ist das
+Handicap damit dauerhaft «beste Runde minus zwei» — eine Traumrunde bestimmt
+die ganze Saison, und jede normale Runde danach ändert nichts. Die WHS-Tabelle
+und CONGU bleiben als Alternativen eingebaut und umschaltbar.
+
 Der Motor rechnet nach jeder Bestätigung die **ganze** Saison des Spielers neu
 durch, Runde für Runde. Das kostet ein paar Abfragen mehr und ist jede davon
 wert: das Ergebnis hängt nicht davon ab, in welcher Reihenfolge Bestätigungen

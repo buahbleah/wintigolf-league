@@ -107,6 +107,54 @@ export function indexFromDifferentials(differentials: number[]): number | null {
 }
 
 /**
+ * Welche Werte beim Schnitt-Verfahren im Fenster stehen.
+ *
+ * Jeder beginnt mit `seedRounds` gedachten Runden auf seinem Startwert; jede
+ * echte Karte verdrängt eine davon. Sind genug echte da, zählen nur noch die
+ * letzten `windowSize`.
+ *
+ * Warum überhaupt Startrunden: Ohne sie wäre das Handicap nach der ersten Karte
+ * genau diese eine Karte — ein Abend entschiede über die halbe Saison. Mit
+ * ihnen startet jeder bei seiner Schätzung und bewegt sich von dort weg, je
+ * mehr echte Runden da sind.
+ */
+export function averageWindow(
+  differentials: number[],
+  seedValue: number,
+  windowSize: number,
+  seedRounds: number,
+): number[] {
+  const real = differentials.slice(-Math.max(1, windowSize))
+  const missing = Math.max(0, seedRounds - differentials.length)
+  return [...real, ...Array(missing).fill(seedValue)]
+}
+
+/**
+ * Der Index aus dem Schnitt der letzten Runden.
+ *
+ * Der Gegenentwurf zur WHS-Tabelle: dort zählt bei kurzer Historie die *eine*
+ * tiefste Runde minus 2.0, und damit ist das Handicap "beste Runde minus zwei"
+ * — eine Traumrunde bestimmt zwanzig Runden lang, wo einer steht, und jede
+ * normale Runde danach ändert gar nichts. Über vier oder zehn Wochen kommt man
+ * aus dieser Lage nie heraus, weil die Tabelle erst ab Runde sechs eine zweite
+ * Runde mitzählt.
+ *
+ * Der Schnitt hat diese Schlagseite nicht: Jede Runde wiegt gleich viel, ein
+ * Ausreisser wiegt einen Anteil statt alles, und mit dem Fenster verliert er
+ * mit der Zeit auch den.
+ */
+export function indexFromAverage(
+  differentials: number[],
+  seedValue: number,
+  windowSize: number,
+  seedRounds: number,
+): number | null {
+  if (differentials.length === 0) return null
+  const window = averageWindow(differentials, seedValue, windowSize, seedRounds)
+  return round1(window.reduce((sum, d) => sum + d, 0) / window.length)
+}
+
+/**
  * Die ganze Saison eines Spielers durchrechnen.
  *
  * Gibt für jede Runde einen Schritt zurück: Handicap davor, danach, und warum.
@@ -134,12 +182,23 @@ export function replaySeason(
    */
   let lowTarget: number | null = null
 
+  /**
+   * Der Wert, auf dem die gedachten Startrunden des Schnitt-Verfahrens liegen.
+   *
+   * Normalerweise der Startwert. Hat der Admin aber eingegriffen, ist *sein*
+   * Wert die neue Schätzung — die Messung fängt von vorne an, und die
+   * Startrunden müssen mitziehen, sonst zöge die alte Schätzung das Handicap
+   * durch die Hintertür zurück.
+   */
+  let seedBase = startingIndex
+
   for (const [index, round] of rounds.entries()) {
     /* Hier hat der Admin eingegriffen: Wert setzen, Messung neu anfangen. */
     if (correction && index === correction.afterRounds) {
       current = correction.value
       differentials.length = 0
       lowTarget = null
+      seedBase = correction.value
     }
 
     const before = current
@@ -171,6 +230,23 @@ export function replaySeason(
           : delta < 0
             ? `${round.points} Punkte, über der Pufferzone`
             : `${round.points} Punkte, unter der Pufferzone`
+    } else if (settings.engine === 'average') {
+      const window = averageWindow(
+        differentials,
+        seedBase,
+        settings.handicapWindow,
+        settings.seedRounds,
+      )
+      const seeds = window.length - Math.min(differentials.length, settings.handicapWindow)
+      target = indexFromAverage(
+        differentials,
+        seedBase,
+        settings.handicapWindow,
+        settings.seedRounds,
+      )!
+      reason =
+        `Differential ${round.differential.toFixed(1)} · Schnitt aus ${window.length} Runden` +
+        (seeds > 0 ? ` (${window.length - seeds} gespielt, ${seeds} Startrunden)` : '')
     } else {
       const measured = indexFromDifferentials(differentials)
       if (measured === null) {
@@ -201,8 +277,21 @@ export function replaySeason(
       }
     }
 
-    // Soft Cap gegen den Tiefstwert aus den Runden davor.
-    const capped = lowTarget === null ? target : Math.min(target, lowTarget + settings.softCap)
+    /**
+     * Soft Cap gegen den Tiefstwert aus den Runden davor — aber nur beim WHS.
+     *
+     * Dort ist er nötig, weil der Zielwert aus der *besten* Runde kommt: ohne
+     * ihn bliese ein einzelner Totalabend ein nachweislich tiefes Handicap auf.
+     * Beim Schnitt gibt es diese Gefahr nicht, ein Ausreisser wiegt dort
+     * ohnehin nur seinen Anteil. Dafür würde der Deckel echten Schaden
+     * anrichten: Wer eine gute Phase hatte und danach nachlässt, bliebe an
+     * seinem besten Monat festgenagelt, obwohl der Schnitt längst woanders
+     * steht. Das Verfahren soll in beide Richtungen gleich schnell sein.
+     */
+    const capped =
+      settings.engine === 'average' || lowTarget === null
+        ? target
+        : Math.min(target, lowTarget + settings.softCap)
     if (capped < target) reason += ' · Soft Cap'
     lowTarget = lowTarget === null ? target : Math.min(lowTarget, target)
 

@@ -106,7 +106,9 @@ export function Regeln({ data }: { data: LeagueData }) {
       <div className="card stack">
         <div className="card-title">
           <h3>Handicap</h3>
-          <span className="chip">{settings.engine === 'whs' ? 'WHS' : 'CONGU'}</span>
+          <span className="chip">
+            {settings.engine === 'average' ? 'Schnitt' : settings.engine === 'whs' ? 'WHS' : 'CONGU'}
+          </span>
         </div>
         <Rule
           label="Startwert"
@@ -117,7 +119,18 @@ export function Regeln({ data }: { data: LeagueData }) {
           value={`Woche 1 bis ${settings.calibrationWeeks} auf dem Startwert, Senkung läuft ${settings.calibrationFactor}-fach`}
         />
         <Rule label="Allowance" value={`${settings.allowancePct} % des Course Handicap`} />
-        {settings.engine === 'whs' ? (
+        {settings.engine === 'average' ? (
+          <>
+            <Rule
+              label="Verfahren"
+              value={`Schnitt der letzten ${settings.handicapWindow} Runden — jede Runde zählt gleich viel`}
+            />
+            <Rule
+              label="Startrunden"
+              value={`${settings.seedRounds} gedachte Runden auf dem Startwert; jede gespielte Karte verdrängt eine davon`}
+            />
+          </>
+        ) : settings.engine === 'whs' ? (
           <>
             <Rule
               label="Verfahren"
@@ -146,10 +159,12 @@ export function Regeln({ data }: { data: LeagueData }) {
             settings.maxMovePerRound * settings.calibrationFactor
           ).toFixed(1)}`}
         />
-        <Rule
-          label="Soft Cap"
-          value={`höchstens ${settings.softCap} über dem tiefsten gemessenen Handicap`}
-        />
+        {settings.engine !== 'average' && (
+          <Rule
+            label="Soft Cap"
+            value={`höchstens ${settings.softCap} über dem tiefsten gemessenen Handicap`}
+          />
+        )}
         <Rule label="Grenzen" value={`${settings.minIndex} bis ${settings.maxIndex}`} />
         <Rule
           label="Gespielte Runde"

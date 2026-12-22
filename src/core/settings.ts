@@ -52,7 +52,21 @@ export interface LeagueSettings {
   soloRoundsAllowed: boolean
 
   /* -------------------------------------------------------- Handicap */
-  engine: 'whs' | 'congu'
+  engine: 'whs' | 'congu' | 'average'
+  /**
+   * Wie viele der letzten Runden in den Schnitt gehen (nur `average`).
+   *
+   * Je kleiner das Fenster, desto schneller folgt das Handicap der Form — und
+   * desto mehr wiegt ein einzelner Ausreisser. Über zehn Wochen sind fünf ein
+   * guter Mittelweg: eine Traumrunde ist nach fünf weiteren Wochen draussen,
+   * und wer sich über die Saison verbessert, merkt es auch im Handicap.
+   */
+  handicapWindow: number
+  /**
+   * Gedachte Runden auf dem Startwert, die den Schnitt am Anfang auffüllen
+   * (nur `average`). Jede echte Karte verdrängt eine davon.
+   */
+  seedRounds: number
   /** Anteil des Outdoor-Handicaps, mit dem das Indoor-Handicap startet. */
   startFactor: number
   /** Prozent des Course Handicap, das tatsächlich gespielt wird. */
@@ -107,7 +121,9 @@ export const DEFAULT_SETTINGS: LeagueSettings = {
   practiceRounds: false,
   soloRoundsAllowed: true,
 
-  engine: 'whs',
+  engine: 'average',
+  handicapWindow: 5,
+  seedRounds: 3,
   startFactor: 0.5,
   allowancePct: 100,
   maxMovePerRound: 2,
@@ -265,10 +281,27 @@ export const SETTING_GROUPS: { title: string; note?: string; fields: SettingFiel
         label: 'Verfahren',
         kind: 'choice',
         choices: [
-          { value: 'whs', label: 'WHS — Score Differentials' },
+          { value: 'average', label: 'Schnitt — der Mittelwert der letzten Runden' },
+          { value: 'whs', label: 'WHS — die beste der letzten Runden' },
           { value: 'congu', label: 'CONGU — Punkte gegen Pufferzone' },
         ],
-        hint: 'WHS misst die tatsächliche Schlagzahl gegen das Rating und konvergiert schneller.',
+        hint: 'Der Schnitt wiegt jede Runde gleich. Beim WHS zählt bei kurzer Historie nur die beste.',
+      },
+      {
+        key: 'handicapWindow',
+        label: 'Runden im Schnitt',
+        kind: 'number',
+        min: 1,
+        max: 20,
+        hint: 'So viele der letzten Runden zählen. Kleiner heisst: folgt der Form schneller.',
+      },
+      {
+        key: 'seedRounds',
+        label: 'Startrunden auf dem Startwert',
+        kind: 'number',
+        min: 0,
+        max: 10,
+        hint: 'Füllen den Schnitt am Anfang auf. Jede gespielte Runde verdrängt eine davon.',
       },
       {
         key: 'startFactor',

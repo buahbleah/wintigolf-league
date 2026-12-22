@@ -241,7 +241,13 @@ export function Player({ playerId }: { playerId: string }) {
         <div className="card">
           <div className="card-title">
             <h3>Handicap-Verlauf</h3>
-            <span className="muted small">{history[0].engine === 'whs' ? 'WHS' : 'CONGU'}</span>
+            <span className="muted small">
+              {history[0].engine === 'average'
+                ? 'Schnitt'
+                : history[0].engine === 'whs'
+                  ? 'WHS'
+                  : 'CONGU'}
+            </span>
           </div>
           <div className="list">
             {history.map((event, i) => (

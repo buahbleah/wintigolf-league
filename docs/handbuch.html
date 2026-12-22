@@ -679,17 +679,17 @@ Playing Handicap = Course Handicap × 100 %</div>
   </table>
 
   <h2>Wie gerechnet wird</h2>
-  <p>Nach dem World Handicap System, demselben Verfahren wie draussen. Aus jeder
-    Runde entsteht ein <strong>Differential</strong> — wie gut die Runde,
-    gemessen an der Schwierigkeit des Platzes, war:</p>
+  <p>Aus jeder Runde entsteht ein <strong>Differential</strong> — wie gut die
+    Runde, gemessen an der Schwierigkeit des Platzes, war. Die Formel ist die
+    des World Handicap Systems, dieselbe wie draussen:</p>
   <div class="formula">Differential = (113 / Slope) × (korrigiertes Brutto − Course Rating)</div>
   <p>«Korrigiert» heisst: jedes Loch wird bei <strong>Netto-Doppelbogey</strong>
     gedeckelt. Die 9 auf Loch 7, weil der Ball dreimal im Wasser lag, verzerrt
     dein Handicap also nicht — für die Punkte zählt sie trotzdem voll.</p>
-  <p>Dein Handicap ist dann der Schnitt deiner <strong>besten</strong>
-    Differentials. Zu Beginn, wenn es erst wenige Runden gibt, reicht das
-    tiefste; mit mehr Runden werden es mehr. Eine schlechte Runde verschlechtert
-    dein Handicap also kaum — sie wird nur nicht mitgezählt.</p>
+  <p>Dein Handicap ist der <strong>Schnitt deiner letzten fünf</strong>
+    Differentials. Jede Runde wiegt gleich viel, und was älter ist, fällt hinten
+    aus dem Fenster. Eine Traumrunde zieht dich also einmal nach unten und
+    verliert danach an Gewicht — statt monatelang zu bestimmen, wo du stehst.</p>
 
   <div class="box">
     <h3>Warum die Hälfte als Startwert?</h3>
@@ -705,36 +705,34 @@ Playing Handicap = Course Handicap × 100 %</div>
 <!-- ====================== 9 — Handicap, Teil 2 ====================== -->
 <section class="page">
   <div class="kicker">Das Handicap</div>
-  <h1>Wie viele Runden zählen</h1>
-  <p class="lead">Je mehr Runden du gespielt hast, desto mehr davon fliessen in
-    deine Zahl ein. Am Anfang zählt nur die beste — mit einem Abzug, weil eine
-    einzelne Runde noch wenig beweist. Angepasst wird schon nach der ersten
-    bestätigten Karte: Das offizielle WHS fängt erst bei drei Runden an, aber
-    über vier oder zehn Wochen wäre das zu spät.</p>
+  <h1>Welche Runden zählen</h1>
+  <p class="lead">Du startest so, als hättest du schon <strong>dreimal genau auf
+    deinem Startwert</strong> gespielt. Jede Karte, die du einreichst, verdrängt
+    eine dieser gedachten Startrunden — nach drei gespielten Runden zählen nur
+    noch echte. Angepasst wird also schon nach der ersten bestätigten Karte,
+    ohne dass dieser eine Abend gleich alles entscheidet.</p>
 
   <table>
-    <tr><th class="num" style="width:22mm">Runden</th><th>Verwendet wird</th><th class="num" style="width:26mm">Korrektur</th></tr>
-    <tr><td class="num">1–3</td><td>das tiefste Differential</td><td class="num">−2.0</td></tr>
-    <tr><td class="num">4</td><td>das tiefste Differential</td><td class="num">−1.0</td></tr>
-    <tr><td class="num">5</td><td>das tiefste Differential</td><td class="num">—</td></tr>
-    <tr><td class="num">6</td><td>Schnitt der 2 tiefsten</td><td class="num">−1.0</td></tr>
-    <tr><td class="num">7–8</td><td>Schnitt der 2 tiefsten</td><td class="num">—</td></tr>
-    <tr><td class="num">9–11</td><td>Schnitt der 3 tiefsten</td><td class="num">—</td></tr>
-    <tr><td class="num">12–14</td><td>Schnitt der 4 tiefsten</td><td class="num">—</td></tr>
+    <tr><th class="num" style="width:22mm">Runden</th><th>Im Schnitt stehen</th><th class="num" style="width:30mm">davon gedacht</th></tr>
+    <tr><td class="num">0</td><td>dein Startwert</td><td class="num">3</td></tr>
+    <tr><td class="num">1</td><td>deine Runde und 2 Startrunden</td><td class="num">2</td></tr>
+    <tr><td class="num">2</td><td>deine 2 Runden und 1 Startrunde</td><td class="num">1</td></tr>
+    <tr><td class="num">3</td><td>deine 3 Runden</td><td class="num">—</td></tr>
+    <tr><td class="num">4</td><td>deine 4 Runden</td><td class="num">—</td></tr>
+    <tr><td class="num">5 und mehr</td><td>deine letzten 5 Runden</td><td class="num">—</td></tr>
   </table>
-  <p class="muted">Darüber hinaus geht es entsprechend weiter, bis zu den acht
-    tiefsten aus zwanzig Runden. In einer Saison mit zehn Wochen und Playoffs
-    bewegst du dich in den oberen Zeilen.</p>
+  <p class="muted">Ab der sechsten Runde fällt also jedes Mal die älteste hinten
+    heraus. Über eine Saison von zehn Wochen heisst das: Dein Handicap zeigt,
+    wie du in den letzten fünf Wochen gespielt hast — nicht, wie du im Januar
+    einmal gespielt hast.</p>
 
-  <h2>Die vier Schutzschrauben</h2>
+  <h2>Die drei Schutzschrauben</h2>
   <div class="rule"><b>Höchstens ±2.0 pro Runde</b>
     <span>Eine einzelne Runde kippt dein Handicap nie.</span></div>
-  <div class="rule"><b>Soft Cap</b>
-    <span>Nach oben steigt es nie mehr als 3.0 über deinen Tiefstwert der
-      Saison. Eine schlechte Phase macht dich nicht wieder zum Anfänger.</span></div>
-  <div class="rule"><b>Exceptional Score</b>
-    <span>Eine Runde weit über deinem Niveau zieht zusätzlich ab: 7 bis 10 besser
-      als dein Handicap nochmals −1.0, ab 10 besser −2.0.</span></div>
+  <div class="rule"><b>In der Eichphase bis −4.0</b>
+    <span>Am Saisonanfang darf es doppelt so schnell sinken, damit ein zu hoch
+      geschätzter Startwert rasch dort ankommt, wo du wirklich spielst. Nach
+      oben bleibt es auch dort bei 2.0.</span></div>
   <div class="rule"><b>Grenzen</b>
     <span>Höchstens 54.0, tiefstens −4.0.</span></div>
 
@@ -751,9 +749,11 @@ Playing Handicap = Course Handicap × 100 %</div>
     </ul>
   </div>
 
-  <p class="muted">Die Liga kann alternativ nach dem CONGU-Verfahren rechnen
-    (Pufferzone 35–37 Punkte, darüber −0.2 pro Punkt, darunter +0.2). Welches
-    Verfahren läuft, steht auf der Regelseite in der App.</p>
+  <p class="muted">Die Liga kann alternativ nach der WHS-Tabelle für kurze
+    Historien rechnen (dort zählt am Anfang die beste Runde minus 2.0) oder nach
+    CONGU (Pufferzone 35–37 Punkte, darüber −0.2 pro Punkt, darunter +0.2).
+    Welches Verfahren läuft und wie gross das Fenster ist, steht auf der
+    Regelseite in der App.</p>
 
   <div class="foot"><span>Wintigolf League — Handbuch</span><span>9</span></div>
 </section>
