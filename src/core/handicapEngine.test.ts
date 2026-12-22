@@ -108,7 +108,7 @@ describe('Eine Saison durchrechnen, WHS', () => {
         { week: 2, points: 40, diff: 8 },
         { week: 3, points: 40, diff: 8 },
       ]),
-      whs,
+      { ...whs, calibrationWeeks: 3 },
     )
     expect(steps[2].before - steps[2].after).toBeCloseTo(4, 5)
     expect(steps[2].reason).toContain('auf −4.0 gedeckelt')
@@ -245,7 +245,7 @@ describe('CONGU', () => {
     const steps = replaySeason(
       12.3,
       rounds([{ week: 1, points: 60, diff: 2 }]),
-      { ...congu, maxMovePerRound: 1 },
+      { ...congu, maxMovePerRound: 1, calibrationWeeks: 3 },
     )
     // −4.6 wären es, gedeckelt auf 1.0 × Faktor 2.
     expect(steps[0].after).toBe(10.3)
@@ -253,6 +253,9 @@ describe('CONGU', () => {
 })
 
 describe('Welches Handicap in welcher Woche gilt', () => {
+  /* Eine Liga *mit* Eichphase — die Vorgabe ist seit dem Schnitt-Verfahren 0,
+     und genau diese Tests prüfen ja die Wochen, in denen sie greift. */
+  const whsEich: LeagueSettings = { ...whs, calibrationWeeks: 3 }
   const steps = replaySeason(
     12.3,
     rounds([
@@ -261,17 +264,23 @@ describe('Welches Handicap in welcher Woche gilt', () => {
       { week: 3, points: 28, diff: 22 },
       { week: 4, points: 34, diff: 17 },
     ]),
-    whs,
+    whsEich,
   )
 
   it('spielt in der Eichphase auf dem Startwert', () => {
+    expect(indexForWeek(12.3, steps, 1, whsEich)).toBe(12.3)
+    expect(indexForWeek(12.3, steps, 3, whsEich)).toBe(12.3)
+  })
+
+  it('spielt ohne Eichphase ab Woche 2 auf dem gerechneten Wert', () => {
     expect(indexForWeek(12.3, steps, 1, whs)).toBe(12.3)
-    expect(indexForWeek(12.3, steps, 3, whs)).toBe(12.3)
+    expect(indexForWeek(12.3, steps, 2, whs)).toBe(steps[0].after)
+    expect(indexToPlay(12, 16, 2, whs)).toBe(16)
   })
 
   it('spielt danach auf dem gemessenen Wert', () => {
-    expect(indexForWeek(12.3, steps, 4, whs)).toBe(steps[2].after)
-    expect(indexForWeek(12.3, steps, 5, whs)).toBe(steps[3].after)
+    expect(indexForWeek(12.3, steps, 4, whsEich)).toBe(steps[2].after)
+    expect(indexForWeek(12.3, steps, 5, whsEich)).toBe(steps[3].after)
   })
 
   /**
@@ -281,14 +290,14 @@ describe('Welches Handicap in welcher Woche gilt', () => {
    * gespielt, der sich schon bewegt hat.
    */
   it('nimmt in der Eichphase den Startwert, auch wenn der aktuelle schon gewandert ist', () => {
-    expect(indexToPlay(12, 16, 1, whs)).toBe(12)
-    expect(indexToPlay(12, 16, 3, whs)).toBe(12)
-    expect(indexToPlay(12, 16, 3, congu)).toBe(12)
+    expect(indexToPlay(12, 16, 1, whsEich)).toBe(12)
+    expect(indexToPlay(12, 16, 3, whsEich)).toBe(12)
+    expect(indexToPlay(12, 16, 3, { ...congu, calibrationWeeks: 3 })).toBe(12)
   })
 
   it('nimmt ab Woche 4 den aktuellen Wert', () => {
-    expect(indexToPlay(12, 16, 4, whs)).toBe(16)
-    expect(indexToPlay(12, 9.4, 10, whs)).toBe(9.4)
+    expect(indexToPlay(12, 16, 4, whsEich)).toBe(16)
+    expect(indexToPlay(12, 9.4, 10, whsEich)).toBe(9.4)
   })
 
   it('fällt ohne aktuellen Wert auf den Startwert zurück', () => {
@@ -421,8 +430,9 @@ describe('Schnitt-Verfahren', () => {
       ]),
       schnitt,
     )
-    // (2+12+12)/3 = 8.7 · gleich · gleich · (2+12+12+12)/4 = 9.5 · /5 = 10 · die 2 faellt raus
-    expect(steps.map((s) => s.after)).toEqual([8.7, 8.7, 8.7, 9.5, 10, 12])
+    // Ziel (2+12+12)/3 = 8.7, aber hoechstens 2.0 pro Runde: 12 -> 10 -> 8.7.
+    // Danach (2+12+12+12)/4 = 9.5 · /5 = 10 · und dann faellt die 2 aus dem Fenster.
+    expect(steps.map((s) => s.after)).toEqual([10, 8.7, 8.7, 9.5, 10, 12])
   })
 
   it('kennt keinen Soft Cap — wer nachlässt, steigt auch wieder', () => {
@@ -440,22 +450,25 @@ describe('Schnitt-Verfahren', () => {
       ]),
       schnitt,
     )
-    expect(steps.map((s) => s.after)).toEqual([7.3, 4.7, 2, 4, 6, 8, 10, 12])
+    expect(steps.map((s) => s.after)).toEqual([8, 6, 4, 6, 8, 10, 12, 14])
     // Beim WHS wuerde der Soft Cap bei 2.0 + 3.0 zumachen; hier nicht.
     expect(steps[steps.length - 1].after).toBeGreaterThan(2 + schnitt.softCap)
     expect(steps.some((s) => s.reason.includes('Soft Cap'))).toBe(false)
   })
 
   it('zieht für eine aussergewöhnliche Runde nichts zusätzlich ab', () => {
-    // (5+20+20)/3 = 15, aber in der Eichphase hoechstens 4.0 nach unten.
+    // (5+20+20)/3 = 15, aber hoechstens 2.0 nach unten — ohne Eichphase.
     const steps = replaySeason(20, rounds([{ week: 1, points: 48, diff: 5 }]), schnitt)
-    expect(steps[0].after).toBe(16)
+    expect(steps[0].after).toBe(18)
     expect(steps[0].reason).not.toContain('besser als das Handicap')
   })
 
-  it('deckelt nach oben auf 2.0, auch in der Eichphase', () => {
-    // (30+12+12)/3 = 18, erlaubt sind +2.0
-    const steps = replaySeason(12, rounds([{ week: 1, points: 12, diff: 30 }]), schnitt)
+  it('deckelt nach oben auf 2.0, auch mit Eichphase', () => {
+    // (30+12+12)/3 = 18, erlaubt sind +2.0 — der Eichfaktor greift nur nach unten.
+    const steps = replaySeason(12, rounds([{ week: 1, points: 12, diff: 30 }]), {
+      ...schnitt,
+      calibrationWeeks: 3,
+    })
     expect(steps[0].after).toBe(14)
     expect(steps[0].reason).toContain('auf +2.0 gedeckelt')
   })
@@ -485,8 +498,8 @@ describe('Schnitt-Verfahren', () => {
       schnitt,
       { value: 10, afterRounds: 1 },
     )
-    // (4+20+20)/3 = 14.7, gedeckelt auf -4.0 in der Eichphase
-    expect(steps[0].after).toBe(16)
+    // (4+20+20)/3 = 14.7, gedeckelt auf -2.0
+    expect(steps[0].after).toBe(18)
     // Ab hier liegen die Startrunden auf den gesetzten 10, nicht mehr auf 20.
     expect(steps[1].after).toBe(10)
   })

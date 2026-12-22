@@ -194,8 +194,15 @@ deployt neu. Einrichtung und Betrieb stehen in [DEPLOY.md](DEPLOY.md).
 
 Das Indoor-Handicap ist der **Schnitt der letzten fünf Differentials**. Am
 Anfang füllen drei gedachte Startrunden auf dem Startwert das Fenster auf; jede
-gespielte Karte verdrängt eine davon. Pro Runde bewegt es sich höchstens ±2.0,
-in der Eichphase bis −4.0. Fenster und Startrunden stehen im Admin-Menü.
+gespielte Karte verdrängt eine davon. Pro Runde bewegt es sich höchstens ±2.0.
+Fenster und Startrunden stehen im Admin-Menü.
+
+Eine Eichphase gibt es standardmässig nicht mehr. Sie war die Antwort darauf,
+dass das Handicap beim WHS nach einer einzigen Runde irgendwo stehen konnte;
+beim Schnitt tun die Startrunden diese Arbeit. Was sie dagegen wirklich tat,
+war die Korrektur verzögern: drei Wochen auf dem Startwert heissen bei zehn
+Wochen, dass eine glückliche Schätzung dreissig Prozent der Saison trägt — und
+die Wochen zählen voll für die Tabelle. Die Schraube bleibt im Admin-Menü.
 
 Der Grund für den Schnitt statt der WHS-Tabelle: Die nimmt bei kurzer Historie
 das eine *tiefste* Differential minus 2.0, zählt eine zweite Runde erst ab

@@ -18,7 +18,17 @@ export interface LeagueSettings {
   weeks: number
   /** Wie viele der schlechtesten Wochen gestrichen werden. */
   droppedWeeks: number
-  /** Wochen, in denen noch auf dem Startwert gespielt wird (Eichphase). */
+  /**
+   * Wochen, in denen noch auf dem Startwert gespielt wird (Eichphase).
+   *
+   * Standard ist 0 — beim Schnitt-Verfahren braucht es sie nicht mehr. Sie war
+   * die Antwort darauf, dass das Handicap nach einer Runde irgendwo stehen
+   * konnte; diese Arbeit tun jetzt die Startrunden, und mehr als
+   * `maxMovePerRound` ändert sich die Vorgabe ohnehin nie. Was sie dagegen tat:
+   * die Korrektur verzögern. Drei Wochen auf dem Startwert heissen bei zehn
+   * Wochen, dass eine glückliche Schätzung dreissig Prozent der Saison trägt —
+   * und die Wochen zählen voll für die Tabelle.
+   */
   calibrationWeeks: number
   /** Obergrenze für die Teilnehmerzahl. Ist sie erreicht, greift kein Code mehr. */
   maxPlayers: number
@@ -102,7 +112,7 @@ export interface LeagueSettings {
 export const DEFAULT_SETTINGS: LeagueSettings = {
   weeks: 10,
   droppedWeeks: 2,
-  calibrationWeeks: 3,
+  calibrationWeeks: 0,
   maxPlayers: 12,
   weekStartsOn: 1,
   deadlineHour: 23,
@@ -215,7 +225,7 @@ export const SETTING_GROUPS: { title: string; note?: string; fields: SettingFiel
         min: 0,
         max: 10,
         lockedAfterStart: true,
-        hint: 'Wochen, in denen noch auf dem Startwert gespielt wird.',
+        hint: '0 heisst: ab Woche 2 gilt das gerechnete Handicap. Beim Schnitt braucht es keine Eichphase.',
       },
       {
         key: 'maxPlayers',

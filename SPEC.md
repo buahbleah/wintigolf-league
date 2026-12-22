@@ -118,8 +118,7 @@ das gespielt wird).
   Das gilt pro Person, nicht pro Liga: ein Nachzügler oder ein Tippfehler lässt
   sich auch in Woche 7 noch richtigstellen, solange der Mensch noch nicht
   gespielt hat. Mit der ersten angefangenen Karte steht er fest, denn jede
-  Runde hält ihr eigenes Handicap, und in der Eichphase wird auf dem Startwert
-  gespielt.
+  Runde hält ihr eigenes Handicap.
 - **Ein Eingriff des Admins setzt den Motor neu an.** Ab der nächsten Runde
   gilt der gesetzte Wert; die Runden davor bleiben im Verlauf stehen, zählen
   für die Messung aber nicht mehr mit. Der Motor misst ab der ersten Runde nach
@@ -127,14 +126,31 @@ das gespielt wird).
   höchstens die erlaubte Spanne. Nur so hält eine Korrektur — nähme er die alten
   Runden weiter, zöge er das Handicap binnen dreier Runden dorthin zurück, wo es
   vorher stand, und genau das wollte der Admin ja nicht.
-- In der **Eichphase** bewegt ein Eingriff auch den Startwert, denn dort wird
-  auf ihm gespielt. Danach bleibt der Startwert stehen: eine Korrektur gilt ab
-  jetzt und schreibt nicht die halbe Saison um.
 - Jede Runde speichert fest, mit welchem Handicap sie gespielt wurde. Eine
   spätere Änderung rechnet nie eine alte Runde um.
-- **Woche 1 bis 3 ist Eichphase**: gespielt wird auf dem Startwert, die Wochen
-  zählen ganz normal für die Tabelle.
-- **Ab Woche 4** gilt das gemessene Indoor-Handicap, nach jeder Runde neu.
+- **Keine Eichphase** (`calibrationWeeks: 0`): Woche 1 spielt jeder auf dem
+  Startwert, weil es noch keine Runde gibt; ab Woche 2 gilt das gemessene
+  Indoor-Handicap, nach jeder Runde neu.
+
+  Die Eichphase war die Antwort darauf, dass das Handicap beim WHS nach einer
+  einzigen Runde irgendwo stehen konnte — also liess man es ein paar Wochen
+  nicht gelten. Beim Schnitt tun die Startrunden diese Arbeit: Nach Runde 1
+  bewegt sich das Handicap höchstens ein Drittel in Richtung des Gemessenen,
+  und über `maxMovePerRound` kommt es ohnehin nie hinaus.
+
+  Was sie dagegen wirklich tat, war die Korrektur verzögern. Nachgerechnet,
+  zehn Wochen, Startwert 12, tatsächliches Niveau 25 — gespielt wird auf:
+
+  | | W1 | W2 | W3 | W4 | W5 |
+  | --- | --- | --- | --- | --- | --- |
+  | Eichphase 3 | 12 | 12 | 12 | 18 | 20 |
+  | ohne | 12 | 14 | 16 | 18 | 20 |
+
+  Drei von zehn Wochen mit falscher Vorgabe, und die zählen voll für die
+  Tabelle. Umgekehrt trägt eine zu grosszügige Schätzung dreissig Prozent der
+  Saison. Der doppelte Senkungsfaktor fällt mit weg: beim Schnitt greift er
+  kaum noch — dieselben drei Runden enden mit und ohne ihn auf demselben Wert,
+  Abweichung höchstens ein Zehntel.
 - Eine **gespielte** Runde passt das Handicap an, auch wenn sie später als
   Streichresultat aus der Tabelle fällt. Eine **verpasste** Woche ändert
   nichts. Playoff-Runden zählen fürs Handicap mit.
@@ -166,7 +182,7 @@ der Zeit auch den.
 
 Schutzschrauben:
 
-- maximal **±2.0** Bewegung pro Runde, in der Eichphase bis **−4.0**
+- maximal **±2.0** Bewegung pro Runde
 - Grenzen: maximal 54.0, minimal −4.0
 - **kein Soft Cap** und **keine Exceptional Score Reduction**. Beide sind
   Antworten auf die Schlagseite des WHS; beim Schnitt richteten sie Schaden an.
@@ -212,11 +228,11 @@ wochenlang nichts.
 Schutzschrauben:
 
 - maximal **±2.0** Bewegung pro Runde
-- **In der Eichphase (Woche 1 bis 3) darf das Handicap doppelt so schnell
+- **Ist eine Eichphase gesetzt, darf das Handicap dort doppelt so schnell
   sinken — bis −4.0 —, aber nicht schneller steigen.** Wer am Simulator besser
-  ist als geschätzt, ist so nach drei Wochen dort, wo er wirklich spielt; eine
-  einzige Katastrophenrunde in Woche 1 bläht dagegen kein Handicap auf. Der
-  Faktor steht im Admin-Menü.
+  ist als geschätzt, ist so schneller dort, wo er wirklich spielt; eine einzige
+  Katastrophenrunde in Woche 1 bläht dagegen kein Handicap auf. Standard sind
+  0 Eichwochen, der Faktor greift dann nirgends. Beides steht im Admin-Menü.
 - **Soft Cap**: das Handicap steigt nie mehr als **3.0** über den Tiefstwert
   der Saison
 - **Exceptional Score Reduction**: ein Differential 7.0 bis 9.9 besser als das

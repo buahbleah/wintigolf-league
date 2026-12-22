@@ -116,7 +116,13 @@ export function Regeln({ data }: { data: LeagueData }) {
         />
         <Rule
           label="Eichphase"
-          value={`Woche 1 bis ${settings.calibrationWeeks} auf dem Startwert, Senkung läuft ${settings.calibrationFactor}-fach`}
+          value={
+            settings.calibrationWeeks < 1
+              ? 'keine — ab Woche 2 gilt das gerechnete Handicap'
+              : settings.calibrationWeeks === 1
+                ? `nur Woche 1 auf dem Startwert, Senkung läuft ${settings.calibrationFactor}-fach`
+                : `Woche 1 bis ${settings.calibrationWeeks} auf dem Startwert, Senkung läuft ${settings.calibrationFactor}-fach`
+          }
         />
         <Rule label="Allowance" value={`${settings.allowancePct} % des Course Handicap`} />
         {settings.engine === 'average' ? (
@@ -155,9 +161,13 @@ export function Regeln({ data }: { data: LeagueData }) {
         )}
         <Rule
           label="Grösste Bewegung"
-          value={`±${settings.maxMovePerRound} pro Runde, in der Eichphase bis −${(
-            settings.maxMovePerRound * settings.calibrationFactor
-          ).toFixed(1)}`}
+          value={
+            settings.calibrationWeeks < 1
+              ? `±${settings.maxMovePerRound} pro Runde`
+              : `±${settings.maxMovePerRound} pro Runde, in der Eichphase bis −${(
+                  settings.maxMovePerRound * settings.calibrationFactor
+                ).toFixed(1)}`
+          }
         />
         {settings.engine !== 'average' && (
           <Rule
